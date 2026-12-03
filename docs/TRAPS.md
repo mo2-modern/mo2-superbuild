@@ -942,3 +942,35 @@ executable first in `%LOCALAPPDATA%\ModOrganizer\downloadhandler.ini` for `nxm` 
 protocol registration in the registry did not point at the copy afterwards. Keep the file's bytes
 before such a start and put them back after it, or the first handler in the list is an executable
 in a folder that has been deleted.
+
+🪤 **An archive with both a FOMOD and a BAIN wizard opens the FOMOD dialog, and the wizard
+installer seems to be missing.** `installer_wizard` declines an archive that has
+`fomod/ModuleConfig.xml` while the FOMOD installer is enabled and its own setting `prefer_fomod`
+is true, the default. To run the wizard on such an archive set `prefer_fomod` to false in the
+plugin's settings; it is read at every install. `installer_omod` has the same shape: it is active
+only when the managed game is named "Oblivion" (the game plugin of `game_bethesda`, not "Oblivion
+Remastered"), and in any other instance an `.omod` goes to the manual installer without a word.
+
+✅ **The owner ran both installers in the program on 2026-12-03**, in the build that first carried
+the moved `chardet`, `RtfPipe` and .NET Framework target:
+
+- **BAIN wizard**, Skyrim SE test instance, Farmhouse Chimneys 3.0.2 from Nexus (22 sub-packages,
+  a `Wizard.txt` and a FOMOD). With `prefer_fomod` off the wizard dialog opened and the install
+  went through; the mod folder holds exactly the files of the two sub-packages chosen.
+- **OMOD**, a second portable copy managing Oblivion, "DarNified UI 132 OMOD" from Nexus. The RTF
+  readme was shown formatted (headings, links, bold, a monospace block), then the name dialog,
+  the script's menus and "Activate mod?". Two installs with different choices; each logs
+  `Compilation finished with 0 Warnings and 0 Errors`, the script's five INI edits are in the
+  profile's `oblivion.ini`, and both mods are enabled. The archive has no plugin and no shader,
+  so "Activate plugin?" and the shader paths of [UPSTREAM.md](UPSTREAM.md) #14 and #15 did not
+  run.
+
+No crash dump and no error from either plugin. Three lines in `mo_interface.log` from these runs
+read like faults and are not:
+
+- `[E] SelectOne statement should have a single default, using the first one.` is the wizard
+  interpreter's remark about the script, logged at error level.
+- `[W] Plugin not found: <name>.esp` is the game plugin reading a `plugins.txt` that names a
+  plugin no enabled mod provides at that moment; here the mod was installed again over itself.
+- `[W] The extension of this file did not match the expected extensions for this format.`
+  precedes every `Loading OMOD from …`: an `.omod` is a zip archive under another name.
