@@ -7,7 +7,8 @@ they disagree, they are right.
 
 ## Where things stand
 
-Branch `cutting-edge` exists in the superbuild and in three submodules. One commit per step.
+Branch `cutting-edge` exists in the superbuild and in four submodules (cmake_common, modorganizer,
+plugin_python, usvfs). One commit per step.
 The last build (desktop PC, 2026-12-03, after step 6b, from a deleted `build\` and `install\`) was
 0 errors and one warning that is not from this branch (trap 7), and `ModOrganizer.exe` started as
 an empty portable instance.
@@ -341,6 +342,34 @@ Get-Content $log
     x86 code was not run by it.
 - To drop the step alone: revert the superbuild commit of this step and usvfs `72ef1e9`, then
   delete `build\usvfs-install`.
+
+## What Leo's first session found (2026-12-03), fixed and verified the same day
+
+Leo used the build as a portable instance: created it, logged in to Nexus, started the game, ran
+LOOT. Four things came up. One is fixed in the superbuild, three in modorganizer; the why of the
+two Qt ones is in TRAPS.md.
+
+| Seen | Cause | Fix | Verified |
+| --- | --- | --- | --- |
+| LOOT report stays white | `d3dcompiler_47.dll` not installed | superbuild `b73cfb5` | Leo: the report paints its dark page |
+| LOOT report dark, no text | Qt 6.12 refuses `qrc:` to a `setHtml()` page without a base URL | modorganizer `e90a2662` | Leo: the report shows its text. The update dialog got the same change and was only covered by a standalone program |
+| Main window disappears for a moment when LOOT or the mod info dialog first opens | Qt recreates the native window for the first web view below it (QTBUG-137354, open) | modorganizer `db06f585`, a workaround to remove when Qt fixes the bug | Leo: the window stays. A start with Qt's `qt.widgets.painting` logging showed the window on the Direct3D surface from its creation and no recreation |
+| Crash a moment after the create-instance dialog, when its Nexus page had been used | `cid::Page` had no virtual destructor, so the page's Nexus connection object outlived the dialog and was called again | modorganizer `9cd8a0e1` | Leo: created an instance and logged in to Nexus, no crash. One run |
+
+The three modorganizer commits apply to upstream as they are (its code is the same at these
+places); they are not listed in UPSTREAM.md yet.
+
+Not covered, or seen and not explained:
+
+- The install dialog's tutorial overlay is a second trigger for the window recreation, for that
+  dialog itself. Not looked at.
+- The session without `d3dcompiler_47.dll` ended with a crash dump written while MO2 was closing:
+  Chromium's own abort in its GL initialisation, on its GPU thread, with no GL implementation set.
+  The two sessions after the file was installed closed without one. If a dump appears again after
+  a normal close, the missing file was not the reason.
+- With no instance at all and no `portable.txt`, the create-instance dialog opens before
+  `NexusInterface` exists (`moapplication.cpp`), and its Nexus page asks for that object. Read in
+  the source only, same upstream; not tried.
 
 ## Still open for Leo
 

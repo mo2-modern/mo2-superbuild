@@ -702,6 +702,11 @@ configure if it is not there (`CMakeLists.txt`, after the 7zip rule). `dxcompile
 `dxil.dll` are also named in the manifest and also not deployed; upstream's 2.5.2.2 does not ship
 them either, and nothing was seen to ask for them.
 
+🕰 2026-12-03, later the same day: with the file installed the log line was gone and the LOOT
+report painted its dark background. It still had no text, for the reason in the next entry. So the
+white page is explained by the missing file as far as one before-and-after on one machine can show
+it.
+
 🔴 **From Qt 6.12 on, a page given to `setHtml()` without a base URL cannot load `qrc:`
 resources.** WebEngine 6.140 registers `qrc` as a local scheme (qtwebengine `e7c9a5bd96`,
 QTBUG-148477; its ChangeLog entry is filed under source-incompatible changes). `setHtml(html)`
@@ -721,6 +726,10 @@ only `qrc` and `data` navigate. This was measured with a standalone program that
 `markdown.html` each way against Qt 6.12.1; whoever adds a `setHtml()` call for a page that names
 `qrc:` needs the base URL too. Upstream has the same two calls and meets this when it moves to
 Qt 6.12.
+
+✅ 2026-12-03: Leo ran LOOT from the build with the fix and the report showed its text. The update
+dialog has the same change and was covered only by the standalone program; nobody has seen that
+dialog since.
 
 ---
 
