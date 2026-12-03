@@ -36,13 +36,13 @@
     "default-registry": {
       "kind": "git",
       "repository": "https://github.com/Microsoft/vcpkg",
-      "baseline": "6e8a494bb1e2c192c877cb7997202e3bbe6f0416"
+      "baseline": "aa51188912cc6622d21fef9663697914f94e2855"
     },
     "registries": [
       {
         "kind": "git",
         "repository": "https://github.com/Microsoft/vcpkg",
-        "baseline": "6e8a494bb1e2c192c877cb7997202e3bbe6f0416",
+        "baseline": "aa51188912cc6622d21fef9663697914f94e2855",
         "packages": ["boost*", "boost-*", "bext-*"]
       },
       {
