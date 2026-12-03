@@ -8,8 +8,9 @@ PC. It records what is done, what is not, and what a fresh machine needs. It is 
 ## Where things stand
 
 Branch `cutting-edge` exists in the superbuild and in three submodules. One commit per step.
-The last build on the laptop (after step 6a) was 0 errors, 0 warnings, and `ModOrganizer.exe`
-started as an empty portable instance.
+The last build (desktop PC, 2026-12-03, after step 6b, from a deleted `build\` and `install\`) was
+0 errors and one warning that is not from this branch (trap 7), and `ModOrganizer.exe` started as
+an empty portable instance.
 
 | Step | Component | Old | New | Result | Commits |
 | --- | --- | --- | --- | --- | --- |
@@ -20,8 +21,8 @@ started as an empty portable instance.
 | 5 | Python | 3.14 | 3.15.2 | green, start test passed | superbuild `a1273c5`, cmake_common `725f749` |
 | 6a | mo2-dds-header (DirectXTex `DDS.h`) | jun2024 | may2026 | green after a port fix | superbuild `018abdf` |
 | 6b | asmjit | `fb9f82c` (2016-11-11) | upstream master `c5e044a` (2026-11-25) | green: generated code byte-identical, usvfs suites 12/12, start test passed; game launch open, see below | usvfs `72ef1e9`, superbuild: the commit after `9a89324` |
-| 7 | Full clean rebuild, wipe and reinstall `install\` | | | not started | — |
-| 8 | Start test from a copy, read the log | | | not started (passed once after step 5) | — |
+| 7 | Full clean rebuild, wipe and reinstall `install\` | | | green at superbuild `872d6bd`, usvfs `72ef1e9`: 0 errors, 1 warning not from this branch, 1222 files installed | — |
+| 8 | Start test from a copy, read the log | | | passed on the clean rebuild, as a forced portable instance (see below) | — |
 
 Already current, nothing to do: Qt 6.12.1, PyQt6 6.12.1, SIP 6.17.3, PyQt6-sip 13.13.1, aqtinstall
 pin `4c759852`, 7zip 26.06, libloot 0.29.8, mo2-libbsarch 0.1.2, Explorer++ 1.4.0, the nine
@@ -122,8 +123,10 @@ spdlog needs no overlay: it was taken out of the registry's `packages` list (roo
    revision and dirty state. A dependency or overlay change outside `repos\usvfs` does not
    invalidate it: delete `build\usvfs-install` to force the rebuild.
 7. Not from this branch, present at baseline: `manifest authoring warning 81010003` on
-   `modorganizer\src\app.manifest`, and C4996 `getenv` warnings in plugin_python's
-   `tests\runner\*.cpp` (only built with tests on).
+   `modorganizer\src\app.manifest`, C4996 `getenv` warnings in plugin_python's
+   `tests\runner\*.cpp` (only built with tests on), and on a full build one uic warning that the
+   names `horizontalSpacer` and `horizontalLayout` in `modorganizer\src\settingsdialog.ui` are
+   already in use.
 
 ## Running the tests
 
@@ -174,14 +177,22 @@ Two things the commands above do not tell you:
 
 ## Start test without leaving a window on the desktop
 
-MO2 only runs from `install\`. An empty `ModOrganizer.ini` beside the exe makes it an empty
-portable instance. Run it from a **copy**, hidden, and end it by PID. Do not touch any other
-`ModOrganizer.exe`.
+MO2 only runs from `install\`. Run it from a **copy**, hidden, and end it by PID. Do not touch any
+other `ModOrganizer.exe`.
+
+**The copy needs two files beside the exe: an empty `ModOrganizer.ini` and `portable.txt`.** The
+INI alone is not enough on a machine where MO2 is in use. `InstanceManager::currentInstance()`
+takes the instance named in the registry (`HKCU\Software\Mod Organizer Team\Mod Organizer`,
+`CurrentInstance`) before it looks for a portable INI; only `portable.txt` forces the portable
+instance. On the desktop PC the recipe without it opened Leo's real instance on 2026-12-03 and
+rewrote `%LOCALAPPDATA%\ModOrganizer\downloadhandler.ini`. The laptop did not show this,
+presumably because no instance was registered there.
 
 ```powershell
+if (Get-Process ModOrganizer -ErrorAction SilentlyContinue) { throw "MO2 is running: do not start a test now" }
 $copy = "<scratch>\run-test"
 Copy-Item -Recurse install\bin $copy
-New-Item -ItemType File "$copy\ModOrganizer.ini" | Out-Null
+New-Item -ItemType File "$copy\ModOrganizer.ini", "$copy\portable.txt" | Out-Null
 $p = Start-Process "$copy\ModOrganizer.exe" -WorkingDirectory $copy -WindowStyle Hidden -PassThru
 $log = "$copy\logs\mo_interface.log"; $sw = [Diagnostics.Stopwatch]::StartNew()
 while ($sw.Elapsed.TotalSeconds -lt 150) {
@@ -196,9 +207,14 @@ Get-Content $log
 - The log is written with a hidden window. The end state is the line
   `Cannot open instance 'Portable', the managed game was not found in the INI file`: that is the
   expected "no game selected" result, reached after every plugin has loaded.
-- It takes 45 to 50 seconds from a fresh copy, not 20. Killing it earlier interrupts plugin
-  loading, and the next start from the same copy then reports a plugin load failure. Use a fresh
-  copy each time.
+- It took 45 to 50 seconds from a fresh copy on the laptop and about one second on the desktop PC.
+  Wait for the line, not for a time. Killing it earlier interrupts plugin loading, and the next
+  start from the same copy then reports a plugin load failure. Use a fresh copy each time.
+- The first log lines name the data path. If it is not the copy, kill the process at once.
+- Do not run it while another MO2 is open or an nxm link may be clicked, and compare afterwards
+  that `%LOCALAPPDATA%\ModOrganizer\downloadhandler.ini` and the real instance's INI kept their
+  timestamps. Each run leaves `C:\ProgramData\USVFS\__shm_sink_usvfs` behind; delete it if the run
+  created it.
 - Without the kill, MO2 shows a modal "Error" dialog and waits.
 - Worth checking in `$mods`: `python315.dll`, `mobase.cp315-win_amd64.pyd`, `usvfs_x64.dll`,
   `Qt6Core.dll`, `plugin_python.dll`, and that nothing `*314*` is loaded or installed.
