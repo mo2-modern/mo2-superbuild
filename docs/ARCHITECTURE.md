@@ -30,9 +30,9 @@ There used to be a second, unpublished tree built around `mob`. It is retired
 | Component | Version | Notes |
 |---|---|---|
 | Visual Studio | **2026** (18.x, Community) | generator `Visual Studio 18 2026`; VS2022 kept as fallback |
-| MSVC toolset | **v145** (14.51) | ABI-compatible with all of 14.x — [ADR-005](DECISIONS.md#adr-005) |
+| MSVC toolset | **v145** (14.5x) | ABI-compatible with all of 14.x — [ADR-005](DECISIONS.md#adr-005). The minor is whatever Visual Studio last updated to, not a pin: 14.51 on the 2026-09-13 build, 14.52 on the 2026-12-03 one |
 | CMake | whatever VS ships (**4.3.1**) | The superbuild requires 3.25 and needs no standalone install. [ADR-004](DECISIONS.md#adr-004) put mob on 4.4.2 first on `PATH`; with mob retired that only matters for reading older notes |
-| Qt | **6.11.2** `msvc2022_64` | via `aqtinstall` from git; 3.3 GB; `qt_vs` stays `2022` |
+| Qt | **6.12.1** `msvc2022_64` | via `aqtinstall` from git; 3.3 GB; `qt_vs` stays `2022`. Qt WebEngine is versioned separately from 6.12 on and reports **6.140.0** — see [TRAPS.md](TRAPS.md#toolchain) |
 | Python (build) | **3.14** | found by CMake through the registry, not PATH |
 | Python (tooling) | **3.14** | `aqt`, `pre-commit` — always `py -3.14 -m <tool>` |
 | LLVM | 22.1.8 | clangd / clang-tidy / clang-cl; **not** on the global PATH |
@@ -54,7 +54,7 @@ instead.
 | `VCPKG_INSTALL_OPTIONS` → `%LOCALAPPDATA%\vcpkg` | Keeps buildtrees, packages and downloads (~3 GB) out of the workspace. `CMakeLists.txt` forwards this to the nested usvfs configures, which would otherwise write into `vcpkg/` |
 | `CMAKE_VS_NUGET_PACKAGE_RESTORE: ON` | `installer_omod` has .NET references that need a NuGet restore |
 | `CMAKE_INSTALL_PREFIX: ${sourceDir}/install` | MO2 only runs from a populated install tree; keeping it beside `build/` makes both gitignored by one rule |
-| `CMAKE_DISABLE_FIND_PACKAGE_WrapVulkanHeaders: ON` | ⚠️ **Provenance not recorded.** It suppresses Qt's optional Vulkan-headers lookup, presumably to avoid a failure on machines without the Vulkan SDK. Nobody wrote down which failure. **Re-test at the next Qt bump** — if a future Qt genuinely needs Vulkan headers this breaks silently and the reason will not be findable |
+| `CMAKE_DISABLE_FIND_PACKAGE_WrapVulkanHeaders: ON` | ⚠️ **Provenance not recorded.** It suppresses Qt's optional Vulkan-headers lookup, presumably to avoid a failure on machines without the Vulkan SDK. Nobody wrote down which failure. **Re-test at the next Qt bump** — if a future Qt genuinely needs Vulkan headers this breaks silently and the reason will not be findable. *2026-12-03, Qt 6.12.1:* still set; the tree configures, builds and starts with it. Whether it is still **needed** was not tested — that takes a configure without it |
 
 ## Repository model
 

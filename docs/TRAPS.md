@@ -598,6 +598,26 @@ manifest entry is not automatically a fault.
 
 **PyPI's `aqtinstall` lags Qt's repository layout.** Install it from git, not PyPI.
 
+🪤 **From Qt 6.12 on, `Qt6WebEngine*.dll` no longer carries Qt's version.** WebEngine and PDF are
+versioned independently: beside Qt 6.12.1 they report **6.140.0**, and `aqt` lists the module as
+`qtwebengine@6.140.0`. Two consequences. A pinned `aqt` older than `4c759852` does not list
+`qtwebengine` for 6.12 at all, so the Qt version cannot move without `MO2_AQTINSTALL_COMMIT` moving
+first. And a check that every deployed `Qt6*.dll` shares one version — a natural thing to write
+after the stale-`*313*` episode above — now flags a correct install: 20 DLLs at 6.12.1 and 2 at
+6.140.0 is what right looks like. Compare `Qt6Core.dll` against the pin and expect WebEngine to
+differ.
+
+🪤 **A Qt bump can start *reporting* something the application has always done.** After the move
+to 6.12.1 MO2 wrote 112 `Failed to create a precise timer … downgrading to a coarse one` warnings
+into `mo_interface.log` on every start; on 6.11.2 the same start wrote none. Nothing had regressed.
+`QEventDispatcherWin32Private::registerTimer` is the same in both apart from one addition: 6.12.1
+logs a `qWarning` where 6.11.2 fell through without a word (qtbase `c95fbe8b12`). MO2 had been asking for over a hundred precise timers
+at once since long before, against a Windows limit of 16 per process, and Qt had been downgrading
+them in silence. The fix belonged in `modorganizer` ([UPSTREAM.md](UPSTREAM.md) #22), not in the
+Qt pin. **Diff the library's source between the two versions before concluding which side
+changed** — and **read the log of a launch after a Qt bump, not just the window**: this one built
+at 0 warnings and started normally.
+
 ---
 
 ## Verification

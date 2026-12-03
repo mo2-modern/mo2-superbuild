@@ -172,11 +172,11 @@ message(STATUS "[MO2] Python: ${Python_EXECUTABLE} (${MO2_PYTHON_VERSION}, from 
 # Qt cannot come from vcpkg: MO2 needs WebEngine, which means a Chromium build. So
 # configure downloads it, staging into qt.tmp/ and renaming only once verified --
 # see ADR-024 for why that staging matters and what MO2_AUTO_INSTALL_QT=OFF does.
-set(MO2_QT_VERSION "6.11.2" CACHE STRING "Qt version to build against")
+set(MO2_QT_VERSION "6.12.1" CACHE STRING "Qt version to build against")
 set(MO2_QT_ARCH "msvc2022_64" CACHE STRING "Qt build to use; msvc2022_64 links fine against v145")
 set(MO2_QT_DIR "" CACHE PATH "Qt prefix. Auto-detected when empty")
 set(MO2_AUTO_INSTALL_QT ON CACHE BOOL "Download Qt with aqt when it cannot be found")
-set(MO2_AQTINSTALL_COMMIT "16db45a70b5905ad596941b223469bc86a56901e"
+set(MO2_AQTINSTALL_COMMIT "4c759852b1108cc801d8e24979136b895b5155d4"
     CACHE STRING "Commit of miurahr/aqtinstall to install Qt with")
 
 # --- the Qt module list, defined exactly ONCE -----------------------------------

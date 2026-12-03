@@ -135,6 +135,9 @@ same architectures for 6.11.1 and 6.12.0, and **no msvc2026 build exists**.
 `msvc2022_64` builds even though v142/v143 are ABI-compatible — ABI compatibility alone does not
 predict Qt's packaging.
 
+**Re-checked 2026-12-03 for 6.12.1:** `aqt list-qt windows desktop --arch 6.12.1` still offers
+`win64_msvc2022_64` and no msvc2026 build. The decision stands.
+
 ---
 
 ## ADR-006
@@ -146,6 +149,19 @@ Stay on 6.11.1. Do not chase 6.12 pre-releases even though 6.12.0 is already in 
 **Why:** this closes an open risk permanently rather than re-deciding it each time Qt tags
 something. When 6.12 ships stable, re-verify `qt_vs` and the module list ([ADR-005](#adr-005)) and
 move.
+
+**Applied 2026-12-03: moved to 6.12.1.** `v6.12.0` and `v6.12.1` are both tagged as final releases
+in `qt/qtbase`, so the condition above was met. The move was not just the version string, and the three things it
+dragged along are the cost of the next minor too:
+
+- **`aqtinstall` had to move first.** From 6.12 on Qt versions WebEngine and PDF independently
+  (`qtwebengine@6.140.0`), and the previously pinned aqt does not list them for 6.12 at all.
+  `MO2_AQTINSTALL_COMMIT` went to `4c759852`, and `cmake/aqt-requirements.txt` was regenerated.
+- **`cmake_common` needs a branch per Qt minor.** `mo2_versions.cmake` maps the Qt minor to a PyQt
+  and SIP pin and falls through to **PyQt 6.7.1** for a minor it does not know. PyQt6 6.12.1
+  requires SIP ≥ 6.17, so 6.12 → PyQt 6.12.1 / SIP 6.17.3.
+- **The module list** was checked against `aqt list-qt --modules 6.12.1`: all eight entries of
+  `MO2_QT_MODULES` exist, `qtwebengine` as the versioned extension.
 
 ---
 

@@ -21,11 +21,11 @@ modernization. Each is already implemented and verified on our `modern` branches
 
 ## The count
 
-**27 fixes: 21 source bugs, 4 mob fixes, 2 toolchain fixes.** The tables below are the source of
+**30 fixes: 22 source bugs, 4 mob fixes, 4 toolchain fixes.** The tables below are the source of
 this number. Count the rows, do not copy the total into another file.
 
 None was found by reading code speculatively. 15 came from the warnings-as-errors campaign, 3 from
-clang-tidy, the rest from the build and superbuild work. The narrative is in
+clang-tidy, the rest from the build and superbuild work — the latest three from the Qt 6.12 move. The narrative is in
 [`history/PHASE3-WARNINGS.md`](history/PHASE3-WARNINGS.md).
 
 ---
@@ -57,6 +57,7 @@ Ordered roughly by severity.
 | 19 | `nexusExpires` / `nexusDownloadUser` uninitialised in **both** `ModRepositoryFileInfo` constructors and not copied by the copy constructor, while `nexusinterface.cpp` reads both to decide whether a cached Nexus download URL is still authorised | `uibase` | `822a657` |
 | 20 | `ModDataChecker::fix()` takes `fileTree` and never uses it — C4100 in a **public** header, so every third-party plugin at `/W4` eats it. **Not yet fixed**, see below | `uibase` | — |
 | 21 | **~120 members left indeterminate by their constructors, across 13 repos** — save-game fields shown in the UI, download bookkeeping, FOMOD condition types, raw `IOrganizer`/tree/hook pointers, semaphore state. Whole family below | 13 repos | see below |
+| 22 | The game-feature "debounce" does not debounce: every plugin event queues its **own** `QTimer::singleShot(100ms)`, so a start runs the full feature refilter — and emits `modDataCheckerUpdated` / `modDataContentUpdated` — over a hundred times in its first second instead of once per interval. Each is a precise timer and Windows allows a process 16, so the rest are downgraded; Qt 6.12.1 logs every one of them (112 warnings per start). Found from that log, on the Qt 6.12 move | `modorganizer` | `4ffb7002` |
 
 ### Notes on the strongest candidates
 
@@ -152,6 +153,8 @@ reason. Running tally for that warning class across the tree: **6 real bugs, 0 f
 |---|---|---|
 | `set(CMAKE_VS_GLOBALS "ResolveNuGetPackages=false")` — one hunk that makes the repo build under CMake 4.x | `installer_omod` | CMake 4.4.2 emits `<target>_autogen` helper projects that inherit the globally-set `<TargetFrameworkVersion>`, so MSBuild runs `Microsoft.NuGet.targets` on a project with no lock file. **Ordering is load-bearing** — the `set()` must come after `dummy_cs_project` is created and before `installer_omod`. Upstream will hit this the moment they move off CMake 3.x. See [`history/PHASE1-TOOLCHAIN.md`](history/PHASE1-TOOLCHAIN.md). |
 | Prefer `.slnx`, fall back to `.sln` | `mob` | The VS2026 generator emits the XML solution format and there is no CMake variable to choose. Only usvfs is affected, because it is the one task mob drives through msbuild directly. |
+| A `MO2_QT_VERSION_MINOR EQUAL 12` branch: PyQt 6.12.1 / SIP 6.17.3 (`46f4063`) | `cmake_common` | `mo2_versions.cmake` maps each Qt minor to a PyQt and SIP pin and falls through to **PyQt 6.7.1** for one it does not know, with no message. Upstream needs the same three lines the day it moves to 6.12. |
+| Register `Qt::NavigationMode` only below Qt 6.12 (`18eef1a`) | `plugin_python` | Qt 6.12 deprecates the enumeration, so the caster table in `pybind11_qt_enums.h` raises C4996 in every translation unit that includes it. A warning upstream, an error under `/WX`. |
 
 ⚠️ **The `toolchain-vs2026` tag is the clean cut point** for a toolchain-only PR branch — see
 [ARCHITECTURE.md](ARCHITECTURE.md#the-toolchain-vs2026-tag). One mob commit in that tag (`cdd5779`,

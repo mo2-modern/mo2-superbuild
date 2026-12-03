@@ -58,8 +58,8 @@ without the other fails in ways that do not name the cause.
 
 | What | Where | Moves with |
 |---|---|---|
-| Qt | `MO2_QT_VERSION`, `MO2_QT_ARCH` in `CMakeLists.txt` | Re-check `MO2_QT_MODULES` and `qt_vs` ([ADR-005](docs/DECISIONS.md#adr-005), [ADR-006](docs/DECISIONS.md#adr-006)). CI derives its cache key from these — do not repeat them in the workflow |
-| `aqtinstall` | `MO2_AQTINSTALL_COMMIT` | A commit, not a tag, because releases lag Qt's repository layout. Re-run a real Qt install after changing it |
+| Qt | `MO2_QT_VERSION`, `MO2_QT_ARCH` in `CMakeLists.txt` | Re-check `MO2_QT_MODULES` and `qt_vs` ([ADR-005](docs/DECISIONS.md#adr-005), [ADR-006](docs/DECISIONS.md#adr-006)). CI derives its cache key from these — do not repeat them in the workflow. **A new minor needs two more things:** a PyQt/SIP branch for it in `repos/cmake_common/mo2_versions.cmake`, which otherwise falls back to PyQt 6.7.1 without a word, and usually a newer `aqtinstall`. Then launch the result and read `mo_interface.log` — [TRAPS.md](docs/TRAPS.md#toolchain) |
+| `aqtinstall` | `MO2_AQTINSTALL_COMMIT` | A commit, not a tag, because releases lag Qt's repository layout. Regenerate `cmake/aqt-requirements.txt` as its header describes, and re-run a real Qt install after changing it |
 | Explorer++ | `MO2_EXPLORERPP_VERSION` | **`MO2_EXPLORERPP_SHA256` must change with it** |
 | Stylesheets | the `_mo2_stylesheets` table | Each row carries its own SHA256; version and hash move together |
 | vcpkg | the submodule commit **and** the baselines in `vcpkg.json` | Plus the baseline in the 31 repo manifests that exist — see [ADR-013](docs/DECISIONS.md#adr-013) |
