@@ -767,3 +767,12 @@ The safe recipe is in [BUILD.md](BUILD.md#a-start-test-that-cannot-reach-a-real-
 
 **Read `data path:` in the first lines of `mo_interface.log` before anything else.** It names the
 instance the process opened, within its first second. If that is not the copy, kill it then.
+
+🕰 **2026-12-03, later: a forced-portable start that opens a real instance does rewrite
+`downloadhandler.ini`.** The three starts above ended at "no game selected", before that point. A
+copy that carried a configured instance reached the main window, ran `nxmhandler.exe reg` on the
+way (`Settings::registerAsMODLHandler`, `NexusSettings::registerAsNXMHandler`), and put its own
+executable first in `%LOCALAPPDATA%\ModOrganizer\downloadhandler.ini` for `nxm` and `modl`. The
+protocol registration in the registry did not point at the copy afterwards. Keep the file's bytes
+before such a start and put them back after it, or the first handler in the list is an executable
+in a folder that has been deleted.
