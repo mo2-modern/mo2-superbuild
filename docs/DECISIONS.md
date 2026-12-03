@@ -856,6 +856,11 @@ architectures with the same 78 gtest cases; and the generated hook and injection
 byte-identical to the overlay build's in 55 of 55 cases of the dump harness ([ADR-029](#adr-029)).
 The published asmjit portfile differs from the overlay's in one comment line.
 
+✅ **The owner used that build the same evening** and reported that a test launch with LOOT
+through MO2 worked. The usvfs log of the session shows injection into three processes,
+`inithooks … successful` in each, 135 hooks of `type overwrite` and 3 of `type chained patch`,
+and no error line. All were 64-bit processes, as in [ADR-029](#adr-029).
+
 **When it is done again:** after the publish, delete `build\usvfs-install` before configuring — the
 usvfs stamp does not see a change outside `repos\usvfs` — and check in the three vcpkg runs of the
 configure (`vcpkg-manifest-install.log` in `build`, `build\usvfs-x64` and `build\usvfs-Win32`) that
