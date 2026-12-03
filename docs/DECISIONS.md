@@ -845,11 +845,18 @@ registry baseline moves in the root `vcpkg.json` and in `repos/usvfs/vcpkg-confi
 ([ARCHITECTURE.md](ARCHITECTURE.md#where-a-baseline-bump-actually-has-to-land)), and each
 `overlay-ports` line goes when its last overlay does.
 
-🕰 **Prepared on 2026-12-03, not published.** A clone of the registry holds the three ports as
-three signed commits on a local branch, each a port and its version entry in one commit, asmjit
-last so that the other two can go out without it. All three were built from that clone for
-`x64-windows-static-md` and `x86-windows-static-md`, the two triplets usvfs uses. A superbuild build
-against the published registry has not been done. After the publish, delete `build\usvfs-install`
-before configuring — the usvfs stamp does not see a change outside `repos\usvfs` — and check in the
-three vcpkg runs of the configure that each of the three ports is listed as coming from the
-registry and none from a path inside the checkout.
+🕰 **Ended for all three on 2026-12-03.** The registry published them as three signed commits, each
+a port and its version entry in one commit, asmjit last so that the other two could have gone out
+without it (registry `6b34becc`). Before that, all three were built from a clone of the registry
+for `x64-windows-static-md` and `x86-windows-static-md`, the two triplets usvfs uses. The overlays
+were then deleted and both manifests moved to the new baseline in one step, and the tree was built
+from nothing: in the three vcpkg runs of the configure every package comes from one of the two
+registries and none from a path inside the checkout; usvfs's suites pass 12 of 12 on both
+architectures with the same 78 gtest cases; and the generated hook and injection code is
+byte-identical to the overlay build's in 55 of 55 cases of the dump harness ([ADR-029](#adr-029)).
+The published asmjit portfile differs from the overlay's in one comment line.
+
+**When it is done again:** after the publish, delete `build\usvfs-install` before configuring — the
+usvfs stamp does not see a change outside `repos\usvfs` — and check in the three vcpkg runs of the
+configure (`vcpkg-manifest-install.log` in `build`, `build\usvfs-x64` and `build\usvfs-Win32`) that
+each port is listed as coming from the registry.
