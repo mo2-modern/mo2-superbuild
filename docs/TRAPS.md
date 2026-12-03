@@ -678,6 +678,30 @@ hash-locked dependencies had no cp315 wheel (`inflate64` 1.0.4, `pybcj` 1.0.8, `
 pip builds them from their sdists, and that needs the MSVC compiler. It worked in a scratch venv
 that day. It only matters on a machine that has to download Qt.
 
+🔴 **`windeployqt` no longer puts `d3dcompiler_47.dll` into the install, and says nothing.** It
+still looks for the file, in `%WindowsSdkDir%\Redist\D3D\<arch>`, then in Qt's `bin`, then on
+`PATH`. Two things changed. From Qt 6.11.1 on it skips a copy that lies in a system directory
+(6.11.0 still copied it), and `--verbose 0` hides the one line that says so. And the 6.12.1 kit has
+no copy in `bin`, where earlier kits had one. An install started outside a developer prompt has no
+`WindowsSdkDir`, so the only hit is the one in System32, which is skipped. The install exits 0 and
+MO2 starts.
+
+It matters because `dlls.manifest` names the file. A name listed there is loaded from `bin\dlls` or
+not at all: on 2026-12-03 Qt's own call, `LoadLibraryExW("D3DCompiler_47", …,
+LOAD_LIBRARY_SEARCH_SYSTEM32)`, failed inside MO2 while System32 held a good copy and the same call
+worked in another process. So the entry above about `liblz4.dll` has a limit: a listed name that
+nothing loads may be missing, a listed name that something loads at run time may not.
+
+Symptoms that day: one line in `mo_interface.log`, `Failed to load D3DCompiler_47/43.dll`, written
+at the first use of a Direct3D-backed widget rather than at start, and a LOOT report (a
+`QWebEngineView`) that stayed white instead of showing its dark page. That the missing file causes
+the white page was the working assumption when this was written, not yet a measured result.
+
+The superbuild now installs the file itself, from the Windows SDK's redistributables, and fails the
+configure if it is not there (`CMakeLists.txt`, after the 7zip rule). `dxcompiler.dll` and
+`dxil.dll` are also named in the manifest and also not deployed; upstream's 2.5.2.2 does not ship
+them either, and nothing was seen to ask for them.
+
 ---
 
 ## Verification

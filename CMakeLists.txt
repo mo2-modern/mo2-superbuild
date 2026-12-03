@@ -728,6 +728,37 @@ endif()
 install(FILES "${CMAKE_BINARY_DIR}/vcpkg_installed/${VCPKG_TARGET_TRIPLET}/bin/7zip.dll"
         DESTINATION bin/dlls OPTIONAL)
 
+# The Direct3D shader compiler. modorganizer's dlls.manifest names
+# d3dcompiler_47.dll, so MO2 loads it from bin/dlls or not at all. windeployqt
+# used to put it there; since Qt 6.11.1 it skips a copy it finds in a system
+# directory, and the 6.12.1 kit carries none. Without the file Qt logs "Failed to
+# load D3DCompiler_47/43.dll", and the LOOT report, a QWebEngineView, was seen
+# to stay white in that state (docs/TRAPS.md).
+#
+# The redistributable copy is the one in the Windows SDK. CMake does not expose
+# the SDK root as a variable, so it is read the way CMake reads it:
+# CMAKE_WINDOWS_KITS_10_DIR if set, the registry otherwise.
+if(CMAKE_WINDOWS_KITS_10_DIR)
+  set(_kits10 "${CMAKE_WINDOWS_KITS_10_DIR}")
+else()
+  cmake_host_system_information(RESULT _kits10 QUERY WINDOWS_REGISTRY
+    "HKLM/SOFTWARE/Microsoft/Windows Kits/Installed Roots"
+    VALUE "KitsRoot10" VIEW BOTH)
+endif()
+find_file(MO2_D3DCOMPILER_DLL d3dcompiler_47.dll
+  PATHS "${_kits10}/Redist/D3D/x64" NO_DEFAULT_PATH
+  DOC "d3dcompiler_47.dll to ship in bin/dlls")
+if(NOT MO2_D3DCOMPILER_DLL)
+  message(FATAL_ERROR
+    "[MO2] d3dcompiler_47.dll not found in the Windows SDK "
+    "(${_kits10}/Redist/D3D/x64).\n"
+    "MO2 ships this file in bin/dlls and names it in dlls.manifest. Install "
+    "the Windows SDK's redistributables, or pass "
+    "-DMO2_D3DCOMPILER_DLL=<path to the file>.")
+endif()
+message(STATUS "[MO2] d3dcompiler_47.dll: ${MO2_D3DCOMPILER_DLL}")
+install(FILES "${MO2_D3DCOMPILER_DLL}" DESTINATION bin/dlls)
+
 # --- subprojects ----------------------------------------------------------------
 # Sources live outside this tree, so each needs an explicit binary directory.
 function(mo2_add_repo name)
