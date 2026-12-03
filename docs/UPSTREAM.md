@@ -21,13 +21,13 @@ modernization. Each is already implemented and verified on our `modern` branches
 
 ## The count
 
-**35 fixes: 23 source bugs, 4 mob fixes, 8 toolchain fixes.** The tables below are the source of
+**36 fixes: 24 source bugs, 4 mob fixes, 8 toolchain fixes.** The tables below are the source of
 this number. Count the rows, do not copy the total into another file.
 
 None was found by reading code speculatively. 15 came from the warnings-as-errors campaign, 3 from
 clang-tidy, the rest from the build and superbuild work — three from the Qt 6.12 move, two from the
-dependency moves of 2026-12-03, and the latest three from the first session with the build those
-moves produced, the same day. The narrative is in
+dependency moves of 2026-12-03, three from the first session with the build those moves produced,
+the same day, and one from the dependency updates that followed it. The narrative is in
 [`history/PHASE3-WARNINGS.md`](history/PHASE3-WARNINGS.md).
 
 ---
@@ -61,6 +61,7 @@ Ordered roughly by severity.
 | 21 | **~120 members left indeterminate by their constructors, across 13 repos** — save-game fields shown in the UI, download bookkeeping, FOMOD condition types, raw `IOrganizer`/tree/hook pointers, semaphore state. Whole family below | 13 repos | see below |
 | 22 | The game-feature "debounce" does not debounce: every plugin event queues its **own** `QTimer::singleShot(100ms)`, so a start runs the full feature refilter — and emits `modDataCheckerUpdated` / `modDataContentUpdated` — over a hundred times in its first second instead of once per interval. Each is a precise timer and Windows allows a process 16, so the rest are downgraded; Qt 6.12.1 logs every one of them (112 warnings per start). Found from that log, on the Qt 6.12 move | `modorganizer` | `4ffb7002` |
 | 23 | `cid::Page` has virtual functions and no virtual destructor, and the create-instance dialog deletes its pages through `unique_ptr<cid::Page>`. The Nexus page's members are therefore never destroyed: its `NexusConnectionUI` stays connected to `NXMAccessManager` after the dialog is gone, and the next Nexus state update writes to a deleted `QListWidget` — an access violation a moment after an instance was created with a Nexus login | `modorganizer` | `9cd8a0e1` |
+| 24 | `MarkdownPage`, the page behind the LOOT report and the update dialog's release notes, refuses every navigation that is not `qrc` or `data` and handed the URL to `shell::Open()`, which is `ShellExecute` on any scheme. The page shows text MO2 did not write, so a link to `file:///…exe` or to any registered protocol, in a masterlist message or in release notes, was run by the shell when clicked. Now only `http`, `https` and `mailto` reach the shell. Found while replacing the page's embedded marked; what is left open is in [TRAPS.md](TRAPS.md#editing-source) | `modorganizer` | `4fd3de30` |
 
 ### Notes on the strongest candidates
 

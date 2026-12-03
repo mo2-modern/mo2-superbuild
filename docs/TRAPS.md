@@ -280,6 +280,35 @@ committing: `py -3.14 -m pre_commit run --files <changed files>`.
 `py -3.14 -m pre_commit install`. This rule sat in the docs unimplemented for the whole of Phase 0–2
 — only `mob` and `cmake_common` ever had hooks, and two commits bypassed clang-format silently.
 
+🔴 **The markdown page shows text MO2 did not write, and nothing sanitises it.** `markdown.html`
+— the LOOT report and the release notes in the update dialog — runs the text through marked and
+assigns the result to `innerHTML`. The text is masterlist messages as lootcli reports them, plugin
+file names, and the bodies of GitHub releases. Raw HTML in it passes through, and has to: the
+report wraps its sorted plugin list in `<details><summary>` (`Loot::getSortedPluginListMarkdown`).
+marked never sanitised here — the embedded copy from 2018 ran with its default, `sanitize: false` —
+and current marked has no sanitiser at all. So **moving marked changes nothing about this, and
+"switch sanitising on" is not an option that exists**; a sanitiser would be a second library with
+an allow-list that keeps `<details>`. Measured on the old copy and on 18.4.0 with the same result:
+an inline `onerror` or `onclick` attribute runs, a `<script>` element does not (it arrives through
+`innerHTML`), a `javascript:` link target is kept.
+
+What a link may do is decided in one place, `MarkdownPage::acceptNavigationRequest`: `qrc` and
+`data` stay in the page, `http`, `https` and `mailto` go to the shell, everything else is refused
+and logged (modorganizer `4fd3de30`). Before that commit every other scheme went to
+`shell::Open()`, which is `ShellExecute` on whatever it is given — `file:///…exe` included. Qt asks
+the same function before it opens an external protocol itself (`launchExternalURL` in
+qtwebengine), so there is no second door. With the default `UnknownUrlSchemePolicy` it asks only
+for a real click: **a test that clicks from script sees no request at all for `mailto:` or `nxm:`**
+and concludes the wrong thing, unless it sets `AllowAllUnknownUrlSchemes`. A relative link
+resolves against the `qrc:/` base and stays in the page, which replaces the report by an error
+page.
+
+Not handled: script that arrives in the text still runs inside the page. And the pattern the
+commit removes from this page exists elsewhere — the Nexus description tab
+(`modinfodialognexus.cpp`) and the message-of-the-day dialog pass a clicked link to
+`shell::Open()` without looking at its scheme. Their text comes from outside as well and goes
+through MO2's BBCode converter first; what that lets through was not examined.
+
 ---
 
 ## vcpkg
