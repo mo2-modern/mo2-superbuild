@@ -179,14 +179,14 @@ fork identity) must **not** be included.
 
 Findings that belong to `vcpkg-registry` rather than to a source repository. Each of these ports
 reached our registry from upstream's with no commit of ours on it, so the defects are upstream's
-too. **Not counted above:** nothing is published — the fixes live in overlay ports until our
-registry takes them ([ADR-030](DECISIONS.md#adr-030)).
+too. **Not counted above.** The fixes are in our registry since 2026-12-03 (`6b34becc`) and were
+overlay ports in this repository before that ([ADR-030](DECISIONS.md#adr-030)).
 
 | Port | Defect | Where the fix is |
 |---|---|---|
-| `mo2-dds-header` | The portfile downloads `DDS.h` under that bare name and installs whatever file vcpkg hands back. vcpkg keeps one downloads folder for every version, so on a machine that already cached another `DDS.h` the new one is saved as `DDS-<hash8>.h`, installed under that name, and every consumer fails with `C1083`. It bites exactly when the header is bumped, on exactly the machines that built the previous one ([TRAPS.md](TRAPS.md#vcpkg)) | `cmake/vcpkg-overlay-ports/mo2-dds-header`: a version-specific download name, installed with `RENAME DDS.h` |
-| `mo2-dds-header` | No copyright file is installed, and vcpkg says so on every install | the same overlay: DirectXTex's `LICENSE` |
-| `asmjit` | Pinned to a 2016 commit and kept building by a 906-line patch | replaced rather than fixed: `repos/usvfs/cmake/vcpkg-overlay-ports/asmjit` builds upstream unpatched ([ADR-029](DECISIONS.md#adr-029)) |
+| `mo2-dds-header` | The portfile downloads `DDS.h` under that bare name and installs whatever file vcpkg hands back. vcpkg keeps one downloads folder for every version, so on a machine that already cached another `DDS.h` the new one is saved as `DDS-<hash8>.h`, installed under that name, and every consumer fails with `C1083`. It bites exactly when the header is bumped, on exactly the machines that built the previous one ([TRAPS.md](TRAPS.md#vcpkg)) | `ports/mo2-dds-header` in our registry: a version-specific download name, installed with `RENAME DDS.h` |
+| `mo2-dds-header` | No copyright file is installed, and vcpkg says so on every install | the same port: DirectXTex's `LICENSE` |
+| `asmjit` | Pinned to a 2016 commit and kept building by a 906-line patch | replaced rather than fixed: `ports/asmjit` in our registry builds upstream unpatched ([ADR-029](DECISIONS.md#adr-029)) |
 
 ### An upstream gap in usvfs's test layout (not counted above — nothing is fixed)
 

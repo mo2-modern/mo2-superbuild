@@ -262,7 +262,7 @@ sites depend on it, and `if(NOT TARGET …)` cannot guard a module package — s
 Dependencies resolve through **`mo2-modern/vcpkg-registry`** — ours, and we publish to it.
 
 Baselines are unified at **2 registries** (from 13 baselines spanning 2024-07 → 2026-06):
-`microsoft/vcpkg` → `aa511889`, moved on 2026-12-03, and `mo2-modern/vcpkg-registry` → `b30c4220`,
+`microsoft/vcpkg` → `1c690c20`, moved on 2026-12-03, and `mo2-modern/vcpkg-registry` → `6b34becc`,
 its HEAD. The local vcpkg clone sits on the same microsoft commit so tool and ports share one tree
 state.
 
@@ -298,22 +298,17 @@ baseline in "all 33 repos" — that was the cost under mob, and it is not the co
 
 ### Overlay ports
 
-Three ports are served from this repository instead of a registry, as stand-ins until
-`mo2-modern/vcpkg-registry` publishes them ([ADR-030](DECISIONS.md#adr-030)):
-
-| Overlay | What it carries |
-|---|---|
-| `cmake/vcpkg-overlay-ports/pybind11` | the registry's own port, moved to the major that [ADR-014](DECISIONS.md#adr-014)'s reversal allows |
-| `cmake/vcpkg-overlay-ports/mo2-dds-header` | a newer `DDS.h`, and two fixes to the port itself ([UPSTREAM.md](UPSTREAM.md#registry-ports)) |
-| `repos/usvfs/cmake/vcpkg-overlay-ports/asmjit` | asmjit at an upstream commit ([ADR-029](DECISIONS.md#adr-029)) |
-
-The version each one builds is in its own `vcpkg.json` and nowhere else.
+None at present. A port that is ahead of `mo2-modern/vcpkg-registry` can be served from this
+repository as a stand-in until the registry publishes it ([ADR-030](DECISIONS.md#adr-030)): an
+overlay port committed beside the manifest that uses it, with `overlay-ports` in that manifest
+pointing at it. Three were, until the registry published them on 2026-12-03: `pybind11`,
+`mo2-dds-header` and `asmjit`.
 
 🔴 **An overlay for something usvfs uses has to be named twice**, for the reason a baseline does:
 the nested usvfs configure reads usvfs's own `vcpkg-configuration.json` and never the root
-manifest. The asmjit overlay therefore lives inside `repos/usvfs`, where usvfs's configuration
-points at it, and the root `vcpkg.json` names the same directory as a second overlay path so that
-the root's own resolve of asmjit gets the same port.
+manifest. Such an overlay lives inside `repos/usvfs`, where usvfs's configuration points at it,
+and the root `vcpkg.json` names the same directory as a second overlay path so that the root's
+own resolve of the port gets the same one. The asmjit overlay was set up that way.
 
 ### Port bump recipe
 

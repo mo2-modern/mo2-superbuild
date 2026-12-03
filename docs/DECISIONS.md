@@ -313,8 +313,8 @@ is to carry every dependency at its newest version. What replaced it:
   the root manifest and in usvfs's, and is requested with `default-features: false` and the features
   `tz-offset` and `wchar` — std::format, no external fmt, as the registry port built it. No source
   change; both usvfs architectures were rebuilt.
-- **`pybind11` 3.1.0, still as our own port**, served from an overlay until the registry publishes
-  it ([ADR-030](#adr-030)). Ours rather than microsoft's because the registry port sets
+- **`pybind11` 3.1.0, still as our own port**, in our registry since 2026-12-03 and an overlay
+  before that ([ADR-030](#adr-030)). Ours rather than microsoft's because the registry port sets
   `PYBIND11_NOPYTHON=ON` and has no `python3` dependency; microsoft's would build CPython.
 
 **The reason given above did not hold.** The major cost one source fix, in `plugin_python`'s
@@ -826,9 +826,10 @@ followed by deleting `build\usvfs-install`.
 ### A port the registry has not published yet is served from an overlay in the repository
 **2026-12-03 · Accepted — temporary by design**
 
-Three ports are ahead of `mo2-modern/vcpkg-registry`: `pybind11`, `mo2-dds-header` and `asmjit`
-([ARCHITECTURE.md](ARCHITECTURE.md#overlay-ports)). Each is an overlay port committed beside the
-manifest that uses it, with `overlay-ports` in that manifest pointing at it.
+A port that is ahead of `mo2-modern/vcpkg-registry` is carried as an overlay port committed beside
+the manifest that uses it, with `overlay-ports` in that manifest pointing at it
+([ARCHITECTURE.md](ARCHITECTURE.md#overlay-ports)). The first three were `pybind11`,
+`mo2-dds-header` and `asmjit`.
 
 **Why not publish to the registry first:** publishing is a push to the default branch of a
 repository that every clone resolves against ([ADR-008](#adr-008)), and it is the owner's act. An
