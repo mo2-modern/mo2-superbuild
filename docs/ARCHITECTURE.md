@@ -260,7 +260,7 @@ sites depend on it, and `if(NOT TARGET …)` cannot guard a module package — s
 Dependencies resolve through **`mo2-modern/vcpkg-registry`** — ours, and we publish to it.
 
 Baselines are unified at **2 registries, both at HEAD** (from 13 baselines spanning 2024-07 →
-2026-06): `microsoft/vcpkg` → `a1cae005`, `mo2-modern/vcpkg-registry` → `a71daa87`. The local vcpkg
+2026-06): `microsoft/vcpkg` → `6e8a494b`, `mo2-modern/vcpkg-registry` → `b30c4220`. The local vcpkg
 clone sits on the same microsoft commit so tool and ports share one tree state.
 
 ⚠️ **Every registry change forces a baseline update in all 31 repos that carry a manifest.**
@@ -277,7 +277,11 @@ the current design, and it is what [ADR-013](DECISIONS.md#adr-013) is about.
    root one. A build produces three `vcpkg_installed` trees, not one: `build/vcpkg_installed`,
    `build/usvfs-Win32/vcpkg_installed` and `build/usvfs-x64/vcpkg_installed`.
 3. **The `vcpkg` submodule commit**, which must match the baseline, or the tool and the dependency
-   graph disagree.
+   graph disagree. Checking out the new commit does **not** replace `vcpkg\vcpkg.exe`: the binary
+   is untracked and stays at whichever tool release last bootstrapped it (observed 2026-12-03: a
+   `2026-07-27` tool beside a tree that names `2026-11-30`). Run `vcpkg\bootstrap-vcpkg.bat`
+   after moving the submodule. A fresh clone and CI always bootstrap the matching tool, so
+   skipping this makes the local build the odd one out.
 
 Update only the root and usvfs keeps resolving `asmjit` and `spdlog` against the *old* baseline —
 in the DLL that gets injected into every game process, which is the worst place in the project for a
@@ -290,7 +294,7 @@ baseline in "all 33 repos" — that was the cost under mob, and it is not the co
 
 ### Port bump recipe
 
-Proven for `7zip` 26.01→26.02 and `libloot` 0.29.5→0.29.6.
+Proven for `7zip` 26.01→26.02→26.06 and `libloot` 0.29.5→0.29.6→0.29.8.
 
 1. `ports/<p>/vcpkg.json` — **mind the field**: 7zip uses `version-string`, libloot uses `version`.
 2. `ports/<p>/portfile.cmake` — **each portfile has TWO SHA512s; change only the first.** 7zip's

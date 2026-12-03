@@ -36,19 +36,19 @@
     "default-registry": {
       "kind": "git",
       "repository": "https://github.com/Microsoft/vcpkg",
-      "baseline": "a1cae005c39be7b18ba319fced856b68d7276271"
+      "baseline": "6e8a494bb1e2c192c877cb7997202e3bbe6f0416"
     },
     "registries": [
       {
         "kind": "git",
         "repository": "https://github.com/Microsoft/vcpkg",
-        "baseline": "a1cae005c39be7b18ba319fced856b68d7276271",
+        "baseline": "6e8a494bb1e2c192c877cb7997202e3bbe6f0416",
         "packages": ["boost*", "boost-*", "bext-*"]
       },
       {
         "kind": "git",
         "repository": "https://github.com/mo2-modern/vcpkg-registry",
-        "baseline": "a71daa8718305d3d4f6e7fad955f2f1f2bb6c1be",
+        "baseline": "b30c4220b422bd58b18dc28e92337a20127cb1e2",
         "packages": ["mo2-*", "7zip", "asmjit", "libloot", "pybind11", "spdlog"]
       }
     ]
