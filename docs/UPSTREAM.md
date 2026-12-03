@@ -21,12 +21,13 @@ modernization. Each is already implemented and verified on our `modern` branches
 
 ## The count
 
-**32 fixes: 22 source bugs, 4 mob fixes, 6 toolchain fixes.** The tables below are the source of
+**35 fixes: 23 source bugs, 4 mob fixes, 8 toolchain fixes.** The tables below are the source of
 this number. Count the rows, do not copy the total into another file.
 
 None was found by reading code speculatively. 15 came from the warnings-as-errors campaign, 3 from
-clang-tidy, the rest from the build and superbuild work — three from the Qt 6.12 move and the latest
-two from the dependency moves of 2026-12-03. The narrative is in
+clang-tidy, the rest from the build and superbuild work — three from the Qt 6.12 move, two from the
+dependency moves of 2026-12-03, and the latest three from the first session with the build those
+moves produced, the same day. The narrative is in
 [`history/PHASE3-WARNINGS.md`](history/PHASE3-WARNINGS.md).
 
 ---
@@ -59,8 +60,15 @@ Ordered roughly by severity.
 | 20 | `ModDataChecker::fix()` takes `fileTree` and never uses it — C4100 in a **public** header, so every third-party plugin at `/W4` eats it. **Not yet fixed**, see below | `uibase` | — |
 | 21 | **~120 members left indeterminate by their constructors, across 13 repos** — save-game fields shown in the UI, download bookkeeping, FOMOD condition types, raw `IOrganizer`/tree/hook pointers, semaphore state. Whole family below | 13 repos | see below |
 | 22 | The game-feature "debounce" does not debounce: every plugin event queues its **own** `QTimer::singleShot(100ms)`, so a start runs the full feature refilter — and emits `modDataCheckerUpdated` / `modDataContentUpdated` — over a hundred times in its first second instead of once per interval. Each is a precise timer and Windows allows a process 16, so the rest are downgraded; Qt 6.12.1 logs every one of them (112 warnings per start). Found from that log, on the Qt 6.12 move | `modorganizer` | `4ffb7002` |
+| 23 | `cid::Page` has virtual functions and no virtual destructor, and the create-instance dialog deletes its pages through `unique_ptr<cid::Page>`. The Nexus page's members are therefore never destroyed: its `NexusConnectionUI` stays connected to `NXMAccessManager` after the dialog is gone, and the next Nexus state update writes to a deleted `QListWidget` — an access violation a moment after an instance was created with a Nexus login | `modorganizer` | `9cd8a0e1` |
 
 ### Notes on the strongest candidates
+
+**#23 was found by its crash**, on 2026-12-03, in the first instance created with this build, and
+read back from the dump. With the fix the owner created an instance and logged in to Nexus without
+it; that is one run. One thing in the same code was read and not tried: with no instance at all and
+no `portable.txt`, the create-instance dialog opens before `NexusInterface` exists
+(`moapplication.cpp`), and the Nexus page's constructor asks for that object.
 
 **#21 is the tree-wide sweep of that same check**, 2026-08-11, and it is **finished outside usvfs**:
 310 findings → 108, of which **every single one is either a false positive (32) or one of the 76
@@ -158,6 +166,8 @@ reason. Running tally for that warning class across the tree: **6 real bugs, 0 f
 | Register `Qt::NavigationMode` only below Qt 6.12 (`18eef1a`) | `plugin_python` | Qt 6.12 deprecates the enumeration, so the caster table in `pybind11_qt_enums.h` raises C4996 in every translation unit that includes it. A warning upstream, an error under `/WX`. |
 | Opt each type out of pybind11 3's built-in `shared_ptr` holder support (`09bbf3b`) | `plugin_python` | pybind11 3 has `smart_holder` built in, so its `std::shared_ptr<T>` caster no longer has the `holder` member that `shared_cpp_owner_caster` replaces, and `shared_cpp_owner.h` stops compiling. `MO2_PYBIND11_SHARED_CPP_HOLDER` now opts each type and each `const` type out through pybind11's own trait, and the caster for `shared_ptr<const T>` is instantiated with `const T`. Upstream needs it the day it leaves pybind11 2.x. |
 | Port `thooklib` and `tinjectlib` to the current asmjit API (`72ef1e9`) | `usvfs` | The registry's asmjit is a 2016 commit behind a 906-line patch. Any move to a maintained asmjit needs this port, and it was accepted on byte-identical generated code ([ADR-029](DECISIONS.md#adr-029)). The game-launch check it waited for was done on 2026-12-03, on x64. |
+| Give the markdown page a `qrc:/` base URL (`e90a2662`) | `modorganizer` | Qt 6.12 makes `qrc` a local scheme, and a page loaded with `setHtml()` and no base URL is a `data:` page, which may no longer load `qrc:/qtwebchannel/qwebchannel.js`. The LOOT report and the update dialog come up empty, with one JavaScript error in the log ([TRAPS.md](TRAPS.md#toolchain)). Upstream needs it the day it moves to Qt 6.12. |
+| A hidden, empty `QQuickWidget` in the main window (`db06f585`) | `modorganizer` | The first `QWebEngineView` or `QQuickWidget` below a window makes Qt destroy and recreate its native window, so the main window vanishes for a moment when the LOOT report or the mod info dialog first opens (QTBUG-137354, open; [TRAPS.md](TRAPS.md#toolchain)). A workaround, to be taken out when Qt fixes the bug. Upstream's 2.5.2.2 ships Qt 6.11.1; whether it shows there was not tried. |
 
 ⚠️ **The `toolchain-vs2026` tag is the clean cut point** for a toolchain-only PR branch — see
 [ARCHITECTURE.md](ARCHITECTURE.md#the-toolchain-vs2026-tag). One mob commit in that tag (`cdd5779`,

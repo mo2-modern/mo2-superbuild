@@ -66,6 +66,12 @@ processes that are gtest binaries themselves. `usvfs_global_test_runner` runs ea
 in a child, which prints its own `PASSED 1 test`, and then prints `PASSED 4 tests` itself: 8 where
 there are 4. Count the `[       OK ]` lines.
 
+**A clean full build is not silent, and two of its lines are not ours.** `manifest authoring
+warning 81010003` on `modorganizer\src\app.manifest`, which MSBuild prints and does not count in
+its summary, and one uic warning that the names `horizontalSpacer` and `horizontalLayout` in
+`modorganizer\src\settingsdialog.ui` are already in use, which it counts. Both come with upstream's
+sources. Anything beyond them is new.
+
 ---
 
 ## Build configuration
@@ -707,6 +713,11 @@ report painted its dark background. It still had no text, for the reason in the 
 white page is explained by the missing file as far as one before-and-after on one machine can show
 it.
 
+The session without the file also ended with a crash dump, written while MO2 was closing:
+Chromium's own abort in its GL initialisation, on its GPU thread, with no GL implementation set.
+The sessions after the file was installed closed without one. That the two belong together is not
+shown. A dump after a normal close of a build that has the file would say they do not.
+
 🔴 **From Qt 6.12 on, a page given to `setHtml()` without a base URL cannot load `qrc:`
 resources.** WebEngine 6.140 registers `qrc` as a local scheme (qtwebengine `e7c9a5bd96`,
 QTBUG-148477; its ChangeLog entry is filed under source-incompatible changes). `setHtml(html)`
@@ -727,9 +738,25 @@ only `qrc` and `data` navigate. This was measured with a standalone program that
 `qrc:` needs the base URL too. Upstream has the same two calls and meets this when it moves to
 Qt 6.12.
 
-✅ 2026-12-03: Leo ran LOOT from the build with the fix and the report showed its text. The update
-dialog has the same change and was covered only by the standalone program; nobody has seen that
-dialog since.
+✅ 2026-12-03: the owner ran LOOT from the build with the fix and the report showed its text. The
+update dialog has the same change and was covered only by the standalone program; nobody has seen
+that dialog since.
+
+🪤 **The first web view below a window makes Qt recreate that window.** A widget window is created
+on the raster surface unless something below it asks for Direct3D at that moment. When a
+`QWebEngineView` or a `QQuickWidget` is parented into it later — the LOOT report, the mod info
+dialog — `QWidget::setParent` destroys the native window and creates it again on the other surface,
+and the whole main window is gone for a moment (QTBUG-137354, open on 2026-12-03). It happens once
+per window and session, and it looks like a crash that recovered.
+
+modorganizer `db06f585` works around it for the main window: a hidden, empty `QQuickWidget` created
+in the constructor, so that the window starts on the Direct3D surface. To see which it is, start
+MO2 at log level debug with `QT_LOGGING_RULES=qt.widgets.painting.debug=true`: with the workaround
+the window's tree "evaluates to flushing with QRhi" at creation and no line starting "Recreating"
+follows. The owner confirmed on 2026-12-03 that the window stays. The price is that Direct3D 11 is
+loaded at start instead of at the first web view. The install dialog's tutorial overlay is a
+`QQuickWidget` as well and does the same to that dialog; that is not handled. Take the workaround
+out when Qt fixes the bug.
 
 ---
 

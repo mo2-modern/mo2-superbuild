@@ -843,3 +843,12 @@ underneath each one, so the manifest still says where the port belongs.
 registry baseline moves in the root `vcpkg.json` and in `repos/usvfs/vcpkg-configuration.json`
 ([ARCHITECTURE.md](ARCHITECTURE.md#where-a-baseline-bump-actually-has-to-land)), and each
 `overlay-ports` line goes when its last overlay does.
+
+🕰 **Prepared on 2026-12-03, not published.** A clone of the registry holds the three ports as
+three signed commits on a local branch, each a port and its version entry in one commit, asmjit
+last so that the other two can go out without it. All three were built from that clone for
+`x64-windows-static-md` and `x86-windows-static-md`, the two triplets usvfs uses. A superbuild build
+against the published registry has not been done. After the publish, delete `build\usvfs-install`
+before configuring — the usvfs stamp does not see a change outside `repos\usvfs` — and check in the
+three vcpkg runs of the configure that each of the three ports is listed as coming from the
+registry and none from a path inside the checkout.
