@@ -104,7 +104,7 @@ settings.
 | --- | --- | --- |
 | `MO2_AUTO_INSTALL_QT` | `ON` | Download Qt when it cannot be found. Set `OFF` to be given the exact `aqt` command instead. |
 | `MO2_QT_DIR` | auto-detected | Use an existing Qt instead of downloading one. `QTDIR` works too. |
-| `MO2_QT_VERSION` | `6.11.2` | Qt version to build against. |
+| `MO2_QT_VERSION` | `6.12.1` | Qt version to build against. |
 | `MO2_SOURCE_ROOT` | `repos/` | Build a different MO2 checkout instead of this clone's submodules. |
 | `MO2_QT_MODULES` | see `CMakeLists.txt` | Qt modules to install. The only copy of this list; the download and the printed instructions are both generated from it. |
 
@@ -164,10 +164,16 @@ notes.
 All 33 buildable repositories compile at 0 errors and 0 warnings. (`repos/` holds 34 submodules;
 `cmake_common` is CMake modules, consumed rather than built.)
 
-Last verified 2026-08-15 from a cold tree, with no `build/`, `qt/` or `install/` present, running a
-configure, a build and an install: Qt downloaded automatically, configure and build clean at 0
-errors and 0 warnings, 471 translation units, 46 projects linked, and `ModOrganizer.exe` reaching
-its first-run window with usvfs, uibase and the Qt runtime loaded from `install/`.
+Last verified 2026-12-03 on Qt 6.12.1 and MSVC 14.52, from a tree with no `build/` or `install/`
+present, running a configure, a build and an install: configure and build clean at 0 errors and 0
+compiler warnings, 471 translation units, 46 projects linked, and `ModOrganizer.exe` 2.5.2.3
+started from a copy of `install/bin` as an empty portable instance, with usvfs, uibase, the Qt
+runtime and the Python proxy all loaded from that copy and nothing but the expected "no game
+selected" entries in its log. The automatic Qt download was exercised by the configure before that
+one, with no `qt/` present either.
+
+`uic` prints one note, about a duplicate spacer name in `modorganizer`'s `settingsdialog.ui`. It is
+upstream's file, it is not a compiler warning, and it predates this build.
 
 That exercise does not cover usvfs *hooking*, which requires launching a game through MO2 and
 reading the result out of the instance log. See [TRAPS.md](docs/TRAPS.md#verification).
