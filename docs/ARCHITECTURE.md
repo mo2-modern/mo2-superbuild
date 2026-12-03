@@ -33,8 +33,8 @@ There used to be a second, unpublished tree built around `mob`. It is retired
 | MSVC toolset | **v145** (14.5x) | ABI-compatible with all of 14.x — [ADR-005](DECISIONS.md#adr-005). The minor is whatever Visual Studio last updated to, not a pin: 14.51 on the 2026-09-13 build, 14.52 on the 2026-12-03 one |
 | CMake | whatever VS ships (**4.3.1**) | The superbuild requires 3.25 and needs no standalone install. [ADR-004](DECISIONS.md#adr-004) put mob on 4.4.2 first on `PATH`; with mob retired that only matters for reading older notes |
 | Qt | **6.12.1** `msvc2022_64` | via `aqtinstall` from git; 3.3 GB; `qt_vs` stays `2022`. Qt WebEngine is versioned separately from 6.12 on and reports **6.140.0** — see [TRAPS.md](TRAPS.md#toolchain) |
-| Python (build) | **3.14** | found by CMake through the registry, not PATH |
-| Python (tooling) | **3.14** | `aqt`, `pre-commit` — always `py -3.14 -m <tool>` |
+| Python (build) | **3.15** | found by CMake through the registry, not PATH. The pin is `MO2_PYTHON_VERSION` in `cmake_common`; 3.15.2 on the 2026-12-03 build |
+| Python (tooling) | **3.14** | `pre-commit` — always `py -3.14 -m <tool>`, because a bare `py` is the newest Python installed ([TRAPS.md](TRAPS.md#toolchain)). The Qt download runs `aqt` from a venv of its own, created with `py -3` |
 | LLVM | 22.1.8 | clangd / clang-tidy / clang-cl; **not** on the global PATH |
 | vcpkg | pinned clone | baselines unified at HEAD |
 
@@ -105,7 +105,8 @@ git clone --recursive -b build-upstream https://github.com/mo2-modern/mo2-superb
 Then build it exactly as the README describes. Nothing else differs: same `CMakeLists.txt`, same
 preset, same CI, same redirects — only `.gitmodules` and the gitlinks change.
 
-⚠️ **It needs Python 3.13, not 3.14.** Upstream's `cmake_common` pins `MO2_PYTHON_VERSION` to 3.13
+⚠️ **It needs Python 3.13, not the version this tree pins.** Upstream's `cmake_common` pins
+`MO2_PYTHON_VERSION` to 3.13
 and `plugin_python` requires it `EXACT`, so configure stops at the preflight otherwise. That is
 upstream's constraint, not a superbuild limitation, and it is the one thing that differs from
 building `main`.
@@ -259,9 +260,10 @@ sites depend on it, and `if(NOT TARGET …)` cannot guard a module package — s
 
 Dependencies resolve through **`mo2-modern/vcpkg-registry`** — ours, and we publish to it.
 
-Baselines are unified at **2 registries, both at HEAD** (from 13 baselines spanning 2024-07 →
-2026-06): `microsoft/vcpkg` → `6e8a494b`, `mo2-modern/vcpkg-registry` → `b30c4220`. The local vcpkg
-clone sits on the same microsoft commit so tool and ports share one tree state.
+Baselines are unified at **2 registries** (from 13 baselines spanning 2024-07 → 2026-06):
+`microsoft/vcpkg` → `aa511889`, moved on 2026-12-03, and `mo2-modern/vcpkg-registry` → `b30c4220`,
+its HEAD. The local vcpkg clone sits on the same microsoft commit so tool and ports share one tree
+state.
 
 ⚠️ **Every registry change forces a baseline update in all 31 repos that carry a manifest.**
 (`cmake_common`, `esptk` and `helper` have no `vcpkg.json`.) That is the recurring cost of
@@ -283,7 +285,8 @@ the current design, and it is what [ADR-013](DECISIONS.md#adr-013) is about.
    after moving the submodule. A fresh clone and CI always bootstrap the matching tool, so
    skipping this makes the local build the odd one out.
 
-Update only the root and usvfs keeps resolving `asmjit` and `spdlog` against the *old* baseline —
+Update only the root and usvfs keeps resolving `spdlog`, `libudis86` and boost against the *old*
+baseline —
 in the DLL that gets injected into every game process, which is the worst place in the project for a
 silently mixed dependency graph. Nothing fails; the versions simply differ.
 
@@ -291,6 +294,25 @@ The **other 30 per-repo manifests are inert here** and need no update: vcpkg rea
 `vcpkg-configuration` only from the top-level project, which is what makes the superbuild's single
 root manifest work at all ([ADR-013](DECISIONS.md#adr-013)). Older notes budget for updating a
 baseline in "all 33 repos" — that was the cost under mob, and it is not the cost now.
+
+### Overlay ports
+
+Three ports are served from this repository instead of a registry, as stand-ins until
+`mo2-modern/vcpkg-registry` publishes them ([ADR-030](DECISIONS.md#adr-030)):
+
+| Overlay | What it carries |
+|---|---|
+| `cmake/vcpkg-overlay-ports/pybind11` | the registry's own port, moved to the major that [ADR-014](DECISIONS.md#adr-014)'s reversal allows |
+| `cmake/vcpkg-overlay-ports/mo2-dds-header` | a newer `DDS.h`, and two fixes to the port itself ([UPSTREAM.md](UPSTREAM.md#registry-ports)) |
+| `repos/usvfs/cmake/vcpkg-overlay-ports/asmjit` | asmjit at an upstream commit ([ADR-029](DECISIONS.md#adr-029)) |
+
+The version each one builds is in its own `vcpkg.json` and nowhere else.
+
+🔴 **An overlay for something usvfs uses has to be named twice**, for the reason a baseline does:
+the nested usvfs configure reads usvfs's own `vcpkg-configuration.json` and never the root
+manifest. The asmjit overlay therefore lives inside `repos/usvfs`, where usvfs's configuration
+points at it, and the root `vcpkg.json` names the same directory as a second overlay path so that
+the root's own resolve of asmjit gets the same port.
 
 ### Port bump recipe
 
@@ -307,7 +329,8 @@ Proven for `7zip` 26.01→26.02→26.06 and `libloot` 0.29.5→0.29.6→0.29.8.
 6. `git add versions && git commit --amend --no-edit && git push --force-with-lease`
 7. Bump the baseline in the 31 repos that carry a manifest, rebuild.
 
-**Deliberately pinned down:** `pybind11` and `spdlog` — [ADR-014](DECISIONS.md#adr-014).
+**Nothing is pinned down any more.** `pybind11` and `spdlog` were, until
+[ADR-014](DECISIONS.md#adr-014) was reversed on 2026-12-03.
 
 ### Baseline rewriting technique
 

@@ -164,19 +164,29 @@ notes.
 All 33 buildable repositories compile at 0 errors and 0 warnings. (`repos/` holds 34 submodules;
 `cmake_common` is CMake modules, consumed rather than built.)
 
-Last verified 2026-12-03 on Qt 6.12.1 and MSVC 14.52, from a tree with no `build/` or `install/`
-present, running a configure, a build and an install: configure and build clean at 0 errors and 0
-compiler warnings, 471 translation units, 46 projects linked, and `ModOrganizer.exe` 2.5.2.3
-started from a copy of `install/bin` as an empty portable instance, with usvfs, uibase, the Qt
-runtime and the Python proxy all loaded from that copy and nothing but the expected "no game
-selected" entries in its log. The automatic Qt download was exercised by the configure before that
-one, with no `qt/` present either.
+Last verified 2026-12-03 on Qt 6.12.1, MSVC 14.52 and Python 3.15.2, after the dependency moves
+recorded in [ADR-014](docs/DECISIONS.md#adr-014) and [ADR-029](docs/DECISIONS.md#adr-029), from a
+tree with no `build/` or `install/` present, running a configure, a build and an install: configure
+and build clean at 0 errors and 0 compiler warnings, 474 translation units, 47 projects linked, and
+`ModOrganizer.exe` 2.5.2.3 started from a copy of `install/bin` as a forced portable instance
+([BUILD.md](docs/BUILD.md#a-start-test-that-cannot-reach-a-real-instance)), with usvfs, uibase, the
+Qt runtime, the Python proxy and `python315.dll` loaded in that process and nothing but the expected
+"no game selected" entries in its log. `qt/` was already present, so that run did not exercise the
+automatic Qt download.
+
+Two of the test suites the repositories carry were run by hand the same day and pass: usvfs's own,
+x86 and x64, and `plugin_python`'s ([BUILD.md](docs/BUILD.md#the-suites-that-exist)).
 
 `uic` prints one note, about a duplicate spacer name in `modorganizer`'s `settingsdialog.ui`. It is
 upstream's file, it is not a compiler warning, and it predates this build.
 
 That exercise does not cover usvfs *hooking*, which requires launching a game through MO2 and
 reading the result out of the instance log. See [TRAPS.md](docs/TRAPS.md#verification).
+
+**That check has not been run since asmjit moved to upstream master.** The hook code usvfs
+generates is byte-identical to what the old asmjit produced in every case that was dumped, and
+usvfs's own suites pass, but no game has been launched through this build
+([ADR-029](docs/DECISIONS.md#adr-029)).
 
 ## Contributing
 

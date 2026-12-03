@@ -32,7 +32,7 @@ Symptoms a first build actually produces, and what each one means.
 | Configure fails saying `qt/` holds the wrong Qt | Deliberate: the build refuses to delete several GB it did not create. Remove `qt/` yourself, or point `-DMO2_QT_DIR=` at a good one. |
 | Configure fails on a hash mismatch | Do not work around it. An upstream tag was re-pushed at different bytes, or a PyPI release changed — that is the situation the hashes exist to catch. See [CONTRIBUTING](../CONTRIBUTING.md#bumping-a-pinned-version). |
 | After a vcpkg baseline bump, every link fails with `LNK1181: cannot open input file '…\vcpkg_installed\…\lib\<name>.lib'` | A stale `CMakeCache.txt`, not a broken dependency. Find modules cache the library path they resolved, and a port can rename its library between versions — zlib 1.3 → 1.4 turned `zs.lib` into `libzs.lib`. vcpkg installs the new file and configure succeeds, still holding the old path. Delete `build\CMakeCache.txt` and configure again; nothing else in `build\` has to go. A fresh clone never sees this. |
-| A `usvfs` change seems to have no effect | It is built at configure time and skipped while the stamp matches. The stamp carries the toolchain *and* the `usvfs` revision, so a committed change rebuilds automatically; an uncommitted one does too. If you need to force it, delete `build\usvfs-install`. |
+| A `usvfs` change seems to have no effect | It is built at configure time and skipped while the stamp matches. The stamp carries the toolchain *and* the `usvfs` revision, so a committed change rebuilds automatically; an uncommitted one does too. A change *outside* `repos\usvfs` — the `vcpkg` submodule commit, say — is not in the stamp ([TRAPS.md](TRAPS.md#superbuild-and-clone)). To force a rebuild, delete `build\usvfs-install`. |
 | You already have an MO2 checkout elsewhere | `-DMO2_SOURCE_ROOT=<path>` builds that instead of the submodules. Configure says so on every run, and fails immediately with a clear message if the path is not an MO2 checkout. |
 
 ---
@@ -127,6 +127,94 @@ The cause is not that the tests are missing. `uibase`, `bsapacker` and `plugin_p
 `vcpkg.json`, but the superbuild builds from a single root manifest that does not, so enabling
 `BUILD_TESTING` without first adding `gtest` there fails at `find_package`. That is a deliberate
 decision to take, not an oversight to patch: it adds a dependency and lengthens every build.
+
+### The suites that exist
+
+Two repositories have suites that were run by hand on 2026-12-03, on two machines for the first and
+one for the second, and pass. Neither is part of a normal build, and neither replaces the game
+launch below.
+
+**`plugin_python`** — `pytest` against `mobase`, and gtest for the runner. Result: 7 of 7 `ctest`
+entries, 22 `pytest` cases, 6 runner tests.
+
+1. Add `"gtest"` to the `dependencies` of the root `vcpkg.json`. **Do not commit it.**
+2. `cmake --preset vs2026 "-DBUILD_TESTING=ON"`
+3. `cmake --build build --config RelWithDebInfo --target python-tests runner-tests`
+4. `ctest --test-dir build\plugin_python -C RelWithDebInfo --output-on-failure`
+5. Take `gtest` out again and configure with `"-DBUILD_TESTING=OFF"`.
+
+The six runner tests each compile with one C4996 `getenv` warning. They are not part of the
+shipping build.
+
+**`usvfs`** — `shared_test`, `thooklib_test`, `tinjectlib_test`, `tvfs_test`, and two runners that
+inject usvfs into a child process and drive file operations through the VFS. They sit behind
+usvfs's own `testing` vcpkg feature, so usvfs is configured standalone, once per architecture, in a
+scratch directory **outside `%TEMP%`** ([TRAPS.md](TRAPS.md#reading-build-output)). Result: 12 of 12
+`ctest` entries, 39 gtest cases per architecture.
+
+```powershell
+$vcpkg = "$env:LOCALAPPDATA/vcpkg" -replace '\\', '/'
+cmake -S repos\usvfs -B <scratch>\ut-x64 -G "Visual Studio 18 2026" -A x64 -T v145 `
+  "-DCMAKE_TOOLCHAIN_FILE=$PWD\vcpkg\scripts\buildsystems\vcpkg.cmake" `
+  "-DVCPKG_TARGET_TRIPLET=x64-windows-static-md" "-DVCPKG_MANIFEST_FEATURES=testing" "-DBUILD_TESTING=ON" `
+  "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=$vcpkg/buildtrees;--x-packages-root=$vcpkg/packages;--downloads-root=$vcpkg/downloads"
+cmake --build <scratch>\ut-x64 --config RelWithDebInfo
+```
+
+Repeat with `-A Win32`, `x86-windows-static-md` and `ut-Win32`. Then, before `ctest`, copy what the
+suites load from the source tree and the build did not put there
+([TRAPS.md](TRAPS.md#superbuild-and-clone)): from each tree's `src\usvfs_dll\RelWithDebInfo` and
+`src\usvfs_proxy\RelWithDebInfo`, the DLL and the proxy into `repos\usvfs\lib`, and the proxy into
+`repos\usvfs\bin` as well. That is what the run above did; which of the two places the proxy is
+read from was not narrowed down. Both folders are gitignored.
+
+```powershell
+ctest --test-dir <scratch>\ut-x64 -C RelWithDebInfo --output-on-failure
+```
+
+Each tree registers the `_x64` *and* the `_x86` executables, so one `ctest` after both builds runs
+all twelve.
+
+### A start test that cannot reach a real instance
+
+Starting the installed build once and reading its log catches a missing runtime, a plugin that fails
+to load, a wrong Python. It is not the game launch, and it must not be able to open an instance
+somebody uses — which the obvious recipe does ([TRAPS.md](TRAPS.md#verification)).
+
+```powershell
+if (Get-Process ModOrganizer -ErrorAction SilentlyContinue) { throw "MO2 is running: not now" }
+$copy = "<scratch>\run-test"                          # a fresh copy every time
+Copy-Item -Recurse install\bin $copy
+New-Item -ItemType File "$copy\ModOrganizer.ini", "$copy\portable.txt" | Out-Null
+$p   = Start-Process "$copy\ModOrganizer.exe" -WorkingDirectory $copy -WindowStyle Hidden -PassThru
+$log = "$copy\logs\mo_interface.log"; $sw = [Diagnostics.Stopwatch]::StartNew()
+while ($sw.Elapsed.TotalSeconds -lt 150) {
+  Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.HasExited) { break }
+  if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'managed game was not found' -Quiet)) { break }
+}
+$mods = if (-not $p.HasExited) { (Get-Process -Id $p.Id).Modules.ModuleName }
+if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+Get-Content $log
+```
+
+- **`portable.txt` is the line that matters.** Without it the copy opens whatever instance the
+  registry names. The empty `ModOrganizer.ini` only makes that portable instance an empty one.
+- **Check `data path:` first.** It is among the first log lines and must name the copy. If it does
+  not, kill the process at once and look at what it wrote.
+- The end state is `Cannot open instance 'Portable', the managed game was not found in the INI
+  file`: the expected "no game selected" result, reached after the plugins have loaded. Wait for the
+  line, not for a time — it took about one second on one machine and 45 to 50 on another.
+- Without the kill, MO2 shows a modal error dialog and waits. Kill only the PID you started.
+  Killing before the end state interrupts plugin loading, and the next start from the same copy
+  then reports a plugin load failure — hence the fresh copy.
+- Worth checking in `$mods`: the `python3*.dll` of the pinned version and no other, the `mobase`
+  `.pyd`, `plugin_python.dll`, `usvfs_x64.dll`, `uibase.dll`, `Qt6Core.dll`.
+- Afterwards, delete `C:\ProgramData\USVFS\__shm_sink_usvfs` if this run created it, and confirm
+  that `%LOCALAPPDATA%\ModOrganizer\downloadhandler.ini` and the INI of the instance the machine
+  really uses kept their timestamps.
+- `-WindowStyle Hidden` kept the window away on the machine this was first written on. The runs
+  behind the README's status went further and started the process on a desktop of its own
+  (`CreateDesktop`), so that not even the error dialog could appear in front of someone.
 
 ### Proof that usvfs actually worked
 

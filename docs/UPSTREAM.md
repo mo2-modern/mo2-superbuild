@@ -21,11 +21,12 @@ modernization. Each is already implemented and verified on our `modern` branches
 
 ## The count
 
-**30 fixes: 22 source bugs, 4 mob fixes, 4 toolchain fixes.** The tables below are the source of
+**32 fixes: 22 source bugs, 4 mob fixes, 6 toolchain fixes.** The tables below are the source of
 this number. Count the rows, do not copy the total into another file.
 
 None was found by reading code speculatively. 15 came from the warnings-as-errors campaign, 3 from
-clang-tidy, the rest from the build and superbuild work — the latest three from the Qt 6.12 move. The narrative is in
+clang-tidy, the rest from the build and superbuild work — three from the Qt 6.12 move and the latest
+two from the dependency moves of 2026-12-03. The narrative is in
 [`history/PHASE3-WARNINGS.md`](history/PHASE3-WARNINGS.md).
 
 ---
@@ -155,10 +156,39 @@ reason. Running tally for that warning class across the tree: **6 real bugs, 0 f
 | Prefer `.slnx`, fall back to `.sln` | `mob` | The VS2026 generator emits the XML solution format and there is no CMake variable to choose. Only usvfs is affected, because it is the one task mob drives through msbuild directly. |
 | A `MO2_QT_VERSION_MINOR EQUAL 12` branch: PyQt 6.12.1 / SIP 6.17.3 (`46f4063`) | `cmake_common` | `mo2_versions.cmake` maps each Qt minor to a PyQt and SIP pin and falls through to **PyQt 6.7.1** for one it does not know, with no message. Upstream needs the same three lines the day it moves to 6.12. |
 | Register `Qt::NavigationMode` only below Qt 6.12 (`18eef1a`) | `plugin_python` | Qt 6.12 deprecates the enumeration, so the caster table in `pybind11_qt_enums.h` raises C4996 in every translation unit that includes it. A warning upstream, an error under `/WX`. |
+| Opt each type out of pybind11 3's built-in `shared_ptr` holder support (`09bbf3b`) | `plugin_python` | pybind11 3 has `smart_holder` built in, so its `std::shared_ptr<T>` caster no longer has the `holder` member that `shared_cpp_owner_caster` replaces, and `shared_cpp_owner.h` stops compiling. `MO2_PYBIND11_SHARED_CPP_HOLDER` now opts each type and each `const` type out through pybind11's own trait, and the caster for `shared_ptr<const T>` is instantiated with `const T`. Upstream needs it the day it leaves pybind11 2.x. |
+| Port `thooklib` and `tinjectlib` to the current asmjit API (`72ef1e9`) | `usvfs` | The registry's asmjit is a 2016 commit behind a 906-line patch. Any move to a maintained asmjit needs this port, and it was accepted on byte-identical generated code ([ADR-029](DECISIONS.md#adr-029)). **Not to be submitted before the game-launch check on it is done.** |
 
 ⚠️ **The `toolchain-vs2026` tag is the clean cut point** for a toolchain-only PR branch — see
 [ARCHITECTURE.md](ARCHITECTURE.md#the-toolchain-vs2026-tag). One mob commit in that tag (`cdd5779`,
 fork identity) must **not** be included.
+---
+
+## Registry ports
+
+Findings that belong to `vcpkg-registry` rather than to a source repository. Each of these ports
+reached our registry from upstream's with no commit of ours on it, so the defects are upstream's
+too. **Not counted above:** nothing is published — the fixes live in overlay ports until our
+registry takes them ([ADR-030](DECISIONS.md#adr-030)).
+
+| Port | Defect | Where the fix is |
+|---|---|---|
+| `mo2-dds-header` | The portfile downloads `DDS.h` under that bare name and installs whatever file vcpkg hands back. vcpkg keeps one downloads folder for every version, so on a machine that already cached another `DDS.h` the new one is saved as `DDS-<hash8>.h`, installed under that name, and every consumer fails with `C1083`. It bites exactly when the header is bumped, on exactly the machines that built the previous one ([TRAPS.md](TRAPS.md#vcpkg)) | `cmake/vcpkg-overlay-ports/mo2-dds-header`: a version-specific download name, installed with `RENAME DDS.h` |
+| `mo2-dds-header` | No copyright file is installed, and vcpkg says so on every install | the same overlay: DirectXTex's `LICENSE` |
+| `asmjit` | Pinned to a 2016 commit and kept building by a 906-line patch | replaced rather than fixed: `repos/usvfs/cmake/vcpkg-overlay-ports/asmjit` builds upstream unpatched ([ADR-029](DECISIONS.md#adr-029)) |
+
+### An upstream gap in usvfs's test layout (not counted above — nothing is fixed)
+
+`usvfs_dll` and `usvfs_proxy` set their output directories for `DEBUG` and `RELEASE`, into `lib/`
+and `bin/` of the source tree. `test/CMakeLists.txt` sets `DEBUG`, `RELEASE` **and**
+`RELWITHDEBINFO` for the test executables, and the tests look for the DLL relative to their own
+directory, in `../../lib`. So a RelWithDebInfo build — the only configuration this project builds —
+produces test executables that look for the DLL where the build did not put it. All three files are
+identical to upstream `master`.
+
+A line per target would close it. It is not done here: it is merge surface in three files for
+suites the superbuild never builds, and the workaround is a copy
+([BUILD.md](BUILD.md#the-suites-that-exist)).
 
 ---
 

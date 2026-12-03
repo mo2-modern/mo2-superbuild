@@ -51,6 +51,20 @@ denominator** — files actually checked, TUs actually compiled — before belie
 initialized"*.** `platforms\qwindows.dll` is written by `mo2_deploy_qt` near the end, so a
 half-populated `install\bin` looks like a broken build and is not one. Same for `styles\` and
 `tutorials\`.
+🪤 **Putting a file back with its old timestamp un-builds nothing.** After a deliberate, temporary
+edit, restoring the original with a copy that preserves `LastWriteTime` — PowerShell's `Copy-Item`
+does — leaves the source *older* than the object compiled from the edited version, so MSBuild keeps
+that object. A check run straight afterwards measured the temporary edit, not the restored file,
+and its failures looked like a regression. Touch the restored file, or build clean.
+
+🪤 **A build tree under `%TEMP%` cannot be trusted incrementally.** MSBuild warns `MSB8029` there
+and means it: one incremental build recompiled `thooklib`, did not relink `usvfs_x64.dll`, and
+reported the link up to date. Put scratch trees somewhere else, or give them `--clean-first`.
+
+**Adding up gtest's `[  PASSED  ] n tests` lines over-counts** when a test binary starts child
+processes that are gtest binaries themselves. `usvfs_global_test_runner` runs each of its 4 cases
+in a child, which prints its own `PASSED 1 test`, and then prints `PASSED 4 tests` itself: 8 where
+there are 4. Count the `[       OK ]` lines.
 
 ---
 
@@ -113,6 +127,11 @@ via the imported target's `INTERFACE_COMPILE_DEFINITIONS`) and `SPDLOG_WCHAR_TO_
 defines it). `SPDLOG_API` is empty under a static triplet and `SPDLOG_INLINE` changes linkage, not
 layout. **Always link the imported target rather than hand-rolling an include path** — that is what
 keeps the definitions byte-identical.
+
+🕰 **"Nobody defines it" is wrong as of 2026-12-03.** With spdlog 1.17.0 from `microsoft/vcpkg` and
+its `wchar` feature, both imported targets carry `SPDLOG_WCHAR_TO_UTF8_SUPPORT` in their
+`INTERFACE_COMPILE_DEFINITIONS`, next to `SPDLOG_USE_STD_FORMAT`. The conclusion stands, and for
+the reason it gives: every consumer gets the same definitions from the imported target.
 
 **A dependency added to a plugin repo's own `vcpkg.json` is silently not installed.** Those
 manifests carry their deps under a `standalone` feature that nothing in a full-tree build enables,
@@ -293,6 +312,20 @@ uses `--target`, so `pip show sip` against Python 3.14 finds nothing. Check the 
 under `pylibs`. Because `--target` never uninstalls, **stale `dist-info` accumulates** (observed:
 `sip-6.15.3` and `sip-6.16.0` side by side) — module files are overwritten so builds are correct,
 but `importlib.metadata` could resolve either. Clear it by deleting `build\pylibs`.
+🔴 **After a header-only port moves, MSBuild compiles nothing and reports success.** vcpkg installs
+a header-only port with the timestamps from its tarball — pybind11 3.1.0's headers arrived dated
+2026-06-08 — so MSBuild's tracker sees no input newer than its outputs. The pybind11 2 → 3 step
+"passed" with 0 translation units compiled; that `plugin_python` no longer compiled against it only
+showed once its object directories were deleted. **After any port bump, look at the number of files
+compiled, not at the error count**, and force the consumers: delete their `*.dir` object directories
+under `build\`, or build clean.
+
+🪤 **vcpkg's downloads folder is shared by every version of a port, and a file name is not a
+version.** Asked for `DDS.h` while a `DDS.h` with another hash is already cached, vcpkg saves the
+new one as `DDS-<hash8>.h`. The `mo2-dds-header` port installed whatever name it was handed, so a
+machine that had built the previous header got no `DDS.h` at all: 28 × `C1083: Cannot open include
+file: 'DDS.h'`. A fresh machine never sees it, and neither does CI. The port now downloads under a
+version-specific name and installs with `RENAME DDS.h` ([UPSTREAM.md](UPSTREAM.md#registry-ports)).
 
 ---
 
@@ -349,6 +382,20 @@ into an empty directory:
 
 **The general lesson is #2.** The submodules were confirmed to *exist* and never confirmed to be
 *used*. Evidence that verifies a proposition adjacent to the one that matters is not verification.
+🪤 **The usvfs stamp sees `repos\usvfs` and the toolchain, and nothing else.** Its key is the
+generator, the toolset, the two triplets and the configuration, plus usvfs's `HEAD` and a hash of
+its `git status --porcelain`. What usvfs is built *with* from outside that directory — the `vcpkg`
+submodule commit, for one — can change without invalidating it. Delete `build\usvfs-install` after
+such a change.
+
+🪤 **usvfs's test suites load the DLL from `repos\usvfs\lib`, and a RelWithDebInfo build does not
+put it there.** `usvfs_dll` and `usvfs_proxy` set their output directories for `DEBUG` and `RELEASE`
+only, while the test targets set `RELWITHDEBINFO` as well. In the one configuration this project
+builds, the test executables therefore land in `repos\usvfs\test\bin` and the DLLs and proxies they
+need stay in the build tree. Copy them over before `ctest`
+([BUILD.md](BUILD.md#the-suites-that-exist)) — and **check their timestamps**: the suites test
+whatever DLL is lying in `lib\`, including the one left by the previous experiment. That happened
+here; twelve green suites had tested the build before the change they were meant to check.
 
 ## IDEs
 
@@ -617,6 +664,19 @@ them in silence. The fix belonged in `modorganizer` ([UPSTREAM.md](UPSTREAM.md) 
 Qt pin. **Diff the library's source between the two versions before concluding which side
 changed** — and **read the log of a launch after a Qt bump, not just the window**: this one built
 at 0 warnings and started normally.
+🕰 **2026-12-03: the build's Python is 3.15**, by `cmake_common` `725f749`. The entries above that
+say 3.14 describe the tree before that commit. The mechanism is the same and the file names are
+not: `plugin_python` now needs `libs/python315.lib`.
+
+🪤 **Installing a newer Python changes what `py` means.** With 3.15 installed, a bare `py` and
+`py -3` start 3.15. That is harmless for the build, which reads the registry, and it is not harmless
+for anything written as `py -m <tool>`: the tool lives in one interpreter's site-packages and `py`
+now starts another. Always name the version.
+
+It also reaches the Qt download, which creates its venv with `py -3`. On 2026-12-03 three of aqt's
+hash-locked dependencies had no cp315 wheel (`inflate64` 1.0.4, `pybcj` 1.0.8, `pyppmd` 1.3.1), so
+pip builds them from their sdists, and that needs the MSVC compiler. It worked in a scratch venv
+that day. It only matters on a machine that has to download Qt.
 
 ---
 
@@ -653,3 +713,33 @@ shape — an unchecked `QFile::open` whose failure path still looks like success
 **…but a warning class tells you where to look, never what you'll find.** C4701 came out **1 real
 / 3 false**: three "potentially uninitialized" reports in `installer_omod` were compiler
 conservatism about a short-circuited `||`. Do not treat a scary class as guilty by default.
+🔴 **A copy of `install\bin` with an empty `ModOrganizer.ini` is not a portable instance on a
+machine where MO2 is in use — it opens the real one.** `InstanceManager::currentInstance()` takes
+the instance named in the registry (`HKCU\Software\Mod Organizer Team\Mod Organizer`, value
+`CurrentInstance`) and falls back to the INI beside the executable only when that value is empty.
+So the recipe works on a machine with no instance selected and fails exactly on the machine of
+someone who uses MO2. On 2026-12-03 a test start made this way opened the owner's real instance. It
+ran 150 seconds without reaching the expected end state, and in that time it rewrote the instance's
+`ModOrganizer.ini` (migrating it to the test build's version), overwrote its `mo_interface.log`,
+rewrote the active profile's `modlist.txt` and `settings.ini`, and put the test copy's executable
+first in `%LOCALAPPDATA%\ModOrganizer\downloadhandler.ini` as the handler for `nxm` and `modl`
+links. It did not touch the registry value, the `nxm://` protocol registration, or the mods
+themselves.
+
+**`portable.txt` beside the executable is what forces the portable instance**
+(`AppConfig::portableLockFileName()`, checked by `allowedToChangeInstance()`; a file with any other
+name is ignored). With it, three test starts on the same machine left the real instance's INI, its
+log, its profile files, `downloadhandler.ini`, the registry value and the `nxm` registration
+untouched.
+
+**What a forced-portable start still does outside its copy.** It creates
+`C:\ProgramData\USVFS\__shm_sink_usvfs`, which stays behind when the process is killed; that was
+observed on every run. Two more follow from the source and were not put to the test: while it runs
+it holds MO2's single-instance key, so a second MO2 started meanwhile, or a clicked `nxm` link,
+would be refused or handed to the test copy; and its usvfs initialisation recreates named
+shared-memory objects that an MO2 already running uses too. **Do not start one while another MO2 is
+open**, and tell whoever uses the machine.
+The safe recipe is in [BUILD.md](BUILD.md#a-start-test-that-cannot-reach-a-real-instance).
+
+**Read `data path:` in the first lines of `mo_interface.log` before anything else.** It names the
+instance the process opened, within its first second. If that is not the copy, kill it then.

@@ -1,9 +1,9 @@
 # TEMPORARY hand-over note — delete this file before `cutting-edge` is merged anywhere
 
 Written 2026-12-03 when the "everything to cutting edge" work moved from the laptop to the desktop
-PC. It records what is done, what is not, and what a fresh machine needs. It is not documentation;
-`docs/` still describes the state before this branch (Python 3.14, old baselines, ADR-014 as
-"Accepted").
+PC. It records what is done, what is not, and what a fresh machine needs. It is not documentation.
+`docs/` and `README.md` were brought in line with this branch on 2026-12-03; where this note and
+they disagree, they are right.
 
 ## Where things stand
 
@@ -50,7 +50,7 @@ instead.
 | --- | --- | --- |
 | `cmake/vcpkg-overlay-ports/pybind11` | The registry port at 3.1.0. The registry port is kept (not microsoft/vcpkg's) because it sets `PYBIND11_NOPYTHON=ON` and has no `python3` dependency; microsoft's port would build CPython. | pybind11 3.1.0 |
 | `cmake/vcpkg-overlay-ports/mo2-dds-header` | may2026, plus two fixes to the port: the download gets a version-specific file name and is installed as `DDS.h` with `RENAME`, and the DirectXTex licence is installed. | mo2-dds-header may2026 **with both port fixes** |
-| `repos/usvfs/cmake/vcpkg-overlay-ports/asmjit` | Upstream master `c5e044a`, no source patch. It lives in usvfs because usvfs resolves through its own `vcpkg-configuration.json`; the root manifest lists the same directory so that both resolve the same asmjit. | asmjit `c5e044a` (the registry port's 950-line patch goes away) |
+| `repos/usvfs/cmake/vcpkg-overlay-ports/asmjit` | Upstream master `c5e044a`, no source patch. It lives in usvfs because usvfs resolves through its own `vcpkg-configuration.json`; the root manifest lists the same directory so that both resolve the same asmjit. | asmjit `c5e044a` (the registry port's 906-line patch goes away) |
 
 spdlog needs no overlay: it was taken out of the registry's `packages` list (root `vcpkg.json` and
 `repos/usvfs/vcpkg-configuration.json`), so it now comes from microsoft/vcpkg with
@@ -239,7 +239,7 @@ Get-Content $log
 
 ## asmjit (step 6b): done on 2026-12-03, game launch still open
 
-- Before: the registry's asmjit `fb9f82c` from 2016-11-11 with a 950-line CMake patch.
+- Before: the registry's asmjit `fb9f82c` from 2016-11-11 with a 906-line CMake patch.
   microsoft/vcpkg's port is labelled `2025-10-13` but builds a commit from 2025-05-08. Now: the
   overlay port in usvfs on upstream master `c5e044a` (2026-11-25, reports itself as 1.25.0).
 - Only usvfs uses asmjit. Ported: `src/thooklib/ttrampolinepool.cpp` and `.h` (hook trampolines),
@@ -284,7 +284,6 @@ Get-Content $log
 
 - Registry: publish pybind11 3.1.0, mo2-dds-header may2026 (with the port fixes) and asmjit `c5e044a`.
 - The inert per-repo manifests and the registry still name spdlog 1.15.3.
-- `docs/` is not updated: ARCHITECTURE (toolchain, baselines), README status, ADR-014 (lifted by
-  Leo on 2026-12-03), TRAPS (traps 1 and 2 above; `py` default; the claim that nobody defines
-  `SPDLOG_WCHAR_TO_UTF8_SUPPORT` no longer holds, the `wchar` feature does).
+- `docs/` and `README.md` are updated (2026-12-03); `docs/history/` is frozen and was left alone.
+  The commit messages of the asmjit step say "950-line patch"; the file has 906 lines.
 - usvfs game-launch verification after any usvfs change.

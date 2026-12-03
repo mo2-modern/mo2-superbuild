@@ -26,7 +26,7 @@ verify) and several decisions look wrong without it.
 | [011](#adr-011) | Do **not** unify the clang-format pins | Accepted |
 | [012](#adr-012) | Do **not** repair the `EXTERNAL_WARNINGS` keyword | Accepted |
 | [013](#adr-013) | Centralizing `vcpkg-configuration` is blocked on Phase 5, not a Phase 2 task | Superseded by Phase 5 |
-| [014](#adr-014) | `pybind11` and `spdlog` are pinned **down** deliberately | Accepted |
+| [014](#adr-014) | `pybind11` and `spdlog` are pinned **down** deliberately | **Reversed** by the owner, 2026-12-03 |
 | [015](#adr-015) | Do not open upstream PRs yet | Gate met 2026-08-15 — **still held**, see ADR-026 |
 | [016](#adr-016) | Drop the `cmake_minimum_required` bumps | Accepted |
 | [017](#adr-017) | Defer the superbuild `find_package` guards | Superseded: the guards were never needed |
@@ -41,6 +41,8 @@ verify) and several decisions look wrong without it.
 | [026](#adr-026) | Show the project in the MO2 Discord before submitting anything upstream | Accepted |
 | [027](#adr-027) | `mob` is retired — the superbuild is the only way to build this | Accepted |
 | [028](#adr-028) | Releases use upstream's version plus a fourth segment | Accepted |
+| [029](#adr-029) | asmjit follows upstream; a port of it is accepted on byte-identical generated code | Accepted — **game-launch check still open** |
+| [030](#adr-030) | A port the registry has not published yet is served from an overlay in the repository | Accepted — temporary by design |
 
 ---
 
@@ -186,6 +188,12 @@ nothing else.
 written when the two roles really did need different versions. Superseded by the bump above; the
 mechanism split survives it, the version split does not.
 
+🕰 **2026-12-03: the build's Python is 3.15** (`cmake_common` `725f749`), while tooling is still
+written as `py -3.14`. The two roles differ in version again, which the mechanism split always
+allowed. What the newer interpreter adds is a third reader of the launcher: a bare `py`, and the
+`py -3` that configure uses to create the Qt installer's venv, now start 3.15 — see
+[TRAPS.md](TRAPS.md#toolchain).
+
 ---
 
 ## ADR-008
@@ -290,13 +298,31 @@ So the real fix *is* Phase 5.
 
 ## ADR-014
 ### `pybind11` and `spdlog` are pinned down deliberately
-**2026-08-09 · Accepted**
+**2026-08-09 · Reversed by the owner 2026-12-03**
 
 `pybind11` 2.13.6 (upstream 3.1.0) and `spdlog` 1.15.3 (upstream 1.17.0). Our registry lists them so
 it wins over `microsoft/vcpkg`.
 
 **Why:** pybind11 2.x → 3.x is a breaking major **in the library that generates `mobase`** — that is
 a project, not a bump. Revisit only when modernizing `plugin_python`.
+
+🕰 **Reversed on 2026-12-03.** The owner lifted the pin for the `cutting-edge` branch, whose purpose
+is to carry every dependency at its newest version. What replaced it:
+
+- **`spdlog` 1.17.0, from `microsoft/vcpkg`.** It was taken out of the registry's `packages` list in
+  the root manifest and in usvfs's, and is requested with `default-features: false` and the features
+  `tz-offset` and `wchar` — std::format, no external fmt, as the registry port built it. No source
+  change; both usvfs architectures were rebuilt.
+- **`pybind11` 3.1.0, still as our own port**, served from an overlay until the registry publishes
+  it ([ADR-030](#adr-030)). Ours rather than microsoft's because the registry port sets
+  `PYBIND11_NOPYTHON=ON` and has no `python3` dependency; microsoft's would build CPython.
+
+**The reason given above did not hold.** The major cost one source fix, in `plugin_python`'s
+`shared_cpp_owner.h` ([UPSTREAM.md](UPSTREAM.md)): pybind11 3 has `smart_holder` built in, so its
+`std::shared_ptr<T>` caster no longer has the `holder` member the custom caster replaced.
+`plugin_python`'s own suites pass on it, on two machines
+([BUILD.md](BUILD.md#the-suites-that-exist)). "A project, not a bump" was a judgement made without
+trying it.
 
 ---
 
@@ -735,3 +761,77 @@ trip. The older `VersionInfo` parser is narrower still: `parseReleaseType` under
 **`version.rc` is the source of truth, not the tag.** The release workflow fails the run if a `v*`
 tag disagrees with it, so a mistyped tag cannot produce artifacts named after a version the binaries
 do not report.
+---
+
+## ADR-029
+### asmjit follows upstream, and a port of it is accepted on byte-identical generated code
+**2026-12-03 · Accepted — the game-launch check is still open**
+
+usvfs builds its hook trampolines and its injection stub with asmjit. The registry pinned asmjit
+`fb9f82c` from 2016-11-11 behind a 906-line patch; its README calls that "a (very) old version". The
+tree now builds an upstream commit from 2026-11-25, unpatched, and `thooklib` and `tinjectlib` are
+ported to the current API (usvfs `72ef1e9`).
+
+**Why upstream master and not `microsoft/vcpkg`'s port:** that port is labelled `2025-10-13` and
+builds a commit from 2025-05-08. A port's label is not the age of the code.
+
+**The acceptance rule is the decision.** A green build proves nothing about this code
+([TRAPS.md](TRAPS.md#verification)), and comparing two assemblers by reading them proves less. So
+the port was accepted on one criterion: **the machine code usvfs generates must be byte-identical
+to what the old asmjit generated**, for every code generator, on x86 and x64. A harness that calls
+the four `TrampolinePool::storeStub` / `storeTrampoline` variants and `WriteInjectionStub` with
+fixed inputs produced the same bytes in 55 of 55 cases (31 x64, 24 x86), and usvfs's own suites
+pass as they did before ([BUILD.md](BUILD.md#the-suites-that-exist)). The harness is not in any
+repository; ask the owner for it before touching this code.
+
+**Two things in the port are there because of that rule. Do not tidy them away without running the
+comparison again.**
+
+- `mod_rm()` in front of three register-to-register `mov`s. The new asmjit encodes those as `89 /r`
+  where the old one emitted `8B /r`. Both are correct; the option pins the old bytes, so that old
+  and new compare equal.
+- `pushfq`/`popfq` on x64 and `pushfd`/`popfd` on x86, where the code said `pushf`/`popf`. Those
+  names now mean the 16-bit forms (`66 9C`, `66 9D`), which save a 16-bit flags word and leave the
+  stack two bytes off for everything between them. The old asmjit emitted the full-width `9C` and
+  `9D` under the short names; the port asks for those by name. This one is not cosmetic.
+
+**One behaviour was changed on purpose.** The old asmjit asserted on an instruction it could not
+encode; the new one reports an error and carries on, which would let an incomplete stub be copied
+into a trampoline buffer or written into another process. Both files install an error handler
+(`HostCode`) that keeps the first error and throws before either happens. It was exercised once,
+on both architectures, with a deliberately unencodable instruction that was removed again.
+
+⚠️ **What is not established.** The harness generates code and never runs it. The suites run, on
+x64, `storeTrampoline` and `storeStub` with a return address and `storeTrampoline` with a preamble;
+on x86, both with a preamble; and the injection stub in a child process on both. They do not run
+x64 `storeStub` with a preamble, the x86 return-address variants, or the stub's failure branch.
+**No game has been launched through MO2 on this build**, so
+[BUILD.md](BUILD.md#proof-that-usvfs-actually-worked)'s proof of hooking is outstanding. Until it
+exists, this move is unrefuted rather than verified.
+
+**Dropping it** is two reverts — usvfs `72ef1e9` and the superbuild commit that moved the gitlink —
+followed by deleting `build\usvfs-install`.
+
+---
+
+## ADR-030
+### A port the registry has not published yet is served from an overlay in the repository
+**2026-12-03 · Accepted — temporary by design**
+
+Three ports are ahead of `mo2-modern/vcpkg-registry`: `pybind11`, `mo2-dds-header` and `asmjit`
+([ARCHITECTURE.md](ARCHITECTURE.md#overlay-ports)). Each is an overlay port committed beside the
+manifest that uses it, with `overlay-ports` in that manifest pointing at it.
+
+**Why not publish to the registry first:** publishing is a push to the default branch of a
+repository that every clone resolves against ([ADR-008](#adr-008)), and it is the owner's act. An
+overlay lets a branch carry a port change, build it and verify it while nothing outside the branch
+moves — and a branch that is abandoned leaves the registry as it was.
+
+**Why they must not stay overlays:** an overlay is a second home for a port, which is the
+duplication this project keeps paying for. The registry entry stays in the `packages` list
+underneath each one, so the manifest still says where the port belongs.
+
+**What ends it:** the registry publishes the port. Then the overlay directory is deleted, the
+registry baseline moves in the root `vcpkg.json` and in `repos/usvfs/vcpkg-configuration.json`
+([ARCHITECTURE.md](ARCHITECTURE.md#where-a-baseline-bump-actually-has-to-land)), and each
+`overlay-ports` line goes when its last overlay does.
