@@ -1,0 +1,250 @@
+# TEMPORARY hand-over note — delete this file before `cutting-edge` is merged anywhere
+
+Written 2026-12-03 when the "everything to cutting edge" work moved from the laptop to the desktop
+PC. It records what is done, what is not, and what a fresh machine needs. It is not documentation;
+`docs/` still describes the state before this branch (Python 3.14, old baselines, ADR-014 as
+"Accepted").
+
+## Where things stand
+
+Branch `cutting-edge` exists in the superbuild and in three submodules. One commit per step.
+The last build on the laptop (after step 6a) was 0 errors, 0 warnings, and `ModOrganizer.exe`
+started as an empty portable instance.
+
+| Step | Component | Old | New | Result | Commits |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Baseline build + install | — | — | green, 0 warnings | — |
+| 2 | microsoft/vcpkg baseline (root manifest, usvfs, `vcpkg` submodule) | `6e8a494b` | `aa511889` | green, no port changed | superbuild `80002c6`, usvfs `bfa673e` |
+| 3 | spdlog | 1.15.3 (mo2-modern registry) | 1.17.0 (microsoft/vcpkg) | green, usvfs x86+x64 rebuilt, no source change | superbuild `622af3b`, usvfs `f9d613f` |
+| 4 | pybind11 | 2.13.6 | 3.1.0 | green after one source fix; plugin_python tests pass | superbuild `531515a`, plugin_python `09bbf3b` |
+| 5 | Python | 3.14 | 3.15.2 | green, start test passed | superbuild `a1273c5`, cmake_common `725f749` |
+| 6a | mo2-dds-header (DirectXTex `DDS.h`) | jun2024 | may2026 | green after a port fix | superbuild `018abdf` |
+| 6b | asmjit | `fb9f82c` (2016-11-11) | upstream master `c5e044a` (2026-11-25) planned | **not started**, see below | — |
+| 7 | Full clean rebuild, wipe and reinstall `install\` | | | not started | — |
+| 8 | Start test from a copy, read the log | | | not started (passed once after step 5) | — |
+
+Already current, nothing to do: Qt 6.12.1, PyQt6 6.12.1, SIP 6.17.3, PyQt6-sip 13.13.1, aqtinstall
+pin `4c759852`, 7zip 26.06, libloot 0.29.8, mo2-libbsarch 0.1.2, Explorer++ 1.4.0, the nine
+stylesheets, the GitHub Actions majors, and every pin in `cmake/aqt-requirements.txt`.
+
+The only source fix so far is in plugin_python, `shared_cpp_owner.h`: pybind11 3 has smart_holder
+built in, so its `std::shared_ptr<T>` caster no longer has the `holder` member that
+`shared_cpp_owner_caster` replaces. `MO2_PYBIND11_SHARED_CPP_HOLDER` now opts each type (and
+`const` type) out through pybind11's own trait
+`copyable_holder_caster_shared_ptr_with_smart_holder_support_enabled`, and the caster for
+`shared_ptr<const T>` is instantiated with `const T`.
+
+The commits are signed with Leo's key (4BA9363188CBA710, on his YubiKey) and carry no tool
+attribution. They were re-signed on 2026-12-03 before the first push, so earlier, unsigned ids such
+as 7d34839 in cutting-edge.log name the same changes.
+
+## Overlay ports, and what the registry must publish later
+
+`vcpkg.json` now has `"overlay-ports": ["cmake/vcpkg-overlay-ports"]`. Both overlays are stand-ins
+for a `mo2-modern/vcpkg-registry` release that has not happened; nothing was pushed to the
+registry. Once it publishes, delete the overlay and move the registry baseline instead.
+
+| Overlay | Why it exists | Registry must publish |
+| --- | --- | --- |
+| `cmake/vcpkg-overlay-ports/pybind11` | The registry port at 3.1.0. The registry port is kept (not microsoft/vcpkg's) because it sets `PYBIND11_NOPYTHON=ON` and has no `python3` dependency; microsoft's port would build CPython. | pybind11 3.1.0 |
+| `cmake/vcpkg-overlay-ports/mo2-dds-header` | may2026, plus two fixes to the port: the download gets a version-specific file name and is installed as `DDS.h` with `RENAME`, and the DirectXTex licence is installed. | mo2-dds-header may2026 **with both port fixes** |
+
+spdlog needs no overlay: it was taken out of the registry's `packages` list (root `vcpkg.json` and
+`repos/usvfs/vcpkg-configuration.json`), so it now comes from microsoft/vcpkg with
+`default-features: false` and the features `tz-offset`, `wchar`. The registry entry for spdlog
+1.15.3 is dead weight until someone removes it.
+
+## What a fresh machine needs (as observed on the laptop)
+
+- **Visual Studio 2026**, toolset v145. Observed: Enterprise 18.13 (Insiders channel), MSVC 14.52,
+  workloads NativeDesktop and ManagedDesktop, components VC.Tools.x86.x64, VC.CMake.Project,
+  VC.ATL, Windows 11 SDK 26100, .NET Framework 4.8 SDK and 4.8/4.7.2 targeting packs, .NET SDK
+  (11.0.100 present). `.vsconfig` in the repo root lists what to select, including
+  `VC.CLI.Support` for the C++/CLI plugins.
+- **CMake is not on PATH.** Use the one inside Visual Studio (4.3.1 here):
+  `<VS>\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe`.
+- **Python 3.15** with headers and `python315.lib`, from python.org, registered in the registry
+  (CMake finds it there, not on PATH). Installed on the laptop per user with:
+
+  ```powershell
+  winget install --id Python.Python.3.15 --exact --source winget --scope user --silent --override "/quiet InstallAllUsers=0 PrependPath=0 Include_launcher=0 InstallLauncherAllUsers=0 Include_test=0 Include_doc=0 AssociateFiles=0 Shortcuts=0"
+  ```
+
+  3.15 alone is enough to build. Python 3.14 is only needed for the repos' tooling as the docs
+  write it (`py -3.14 -m pre_commit`); pre-commit itself was not installed on the laptop.
+- **Git** on PATH (2.56.1 here), and the `py` launcher on PATH (configure runs `py -3` to create
+  the venv that downloads Qt).
+- **Disk:** about 25 GB. Observed: `build\` 6.9 GB, `qt\` 3.6 GB, `install\` 0.9 GB,
+  `%LOCALAPPDATA%\vcpkg` 4.0 GB. A first configure downloads Qt and builds every vcpkg port
+  (x64 and x86), which takes a while on a cold cache.
+- Clone with `git clone --recurse-submodules -b cutting-edge https://github.com/mo2-modern/mo2-superbuild`,
+  then run `vcpkg\bootstrap-vcpkg.bat` once.
+- Build, install and start are three separate things:
+
+  ```powershell
+  cmake --preset vs2026 --log-level=VERBOSE
+  ```
+
+  ```powershell
+  cmake --build build --config RelWithDebInfo -- -m -v:n -nologo
+  ```
+
+  ```powershell
+  cmake --install build --config RelWithDebInfo
+  ```
+
+  Never trust the exit code alone: check that `install\bin\ModOrganizer.exe` exists and is new.
+
+## Traps hit on this branch
+
+1. **MSBuild compiles nothing after a header-only port bump and reports success.** vcpkg installs
+   header-only ports with the tarball's timestamps (pybind11's headers were dated 2026-06-08), so
+   MSBuild's tracker sees nothing newer than its outputs. The pybind11 step "passed" with 0
+   translation units compiled. Force it: delete the `*.dir` object directories of the consumers
+   (for pybind11: `build\plugin_python\src\{mobase\mobase.dir,proxy\proxy.dir,pybind11-qt\pybind11-qt.dir,pybind11-utils\pybind11-utils.dir,runner\runner.dir}`),
+   or do a clean build. Always look at the number of compiled files, not only at errors.
+2. **Stale `DDS.h` in vcpkg's downloads cache.** vcpkg keeps one downloads folder for all versions.
+   Asked for `DDS.h` while one with another hash is cached, it saves the new file as
+   `DDS-<hash8>.h`, and the old registry port installed it under that name: 28 times
+   `error C1083: Cannot open include file: 'DDS.h'`. A fresh machine does not hit it; any machine
+   that built jun2024 does. Fixed in the overlay port.
+3. **`py` now defaults to 3.15** once 3.15 is installed. Write `py -3.14` or `py -3.15` explicitly.
+4. **Three aqt dependencies have no cp315 wheels** (inflate64 1.0.4, pybcj 1.0.8, pyppmd 1.3.1).
+   On 3.15 pip builds them from the hash-verified sdists, which needs the MSVC compiler. It worked
+   in a scratch venv, and aqt then listed the Qt 6.12.1 modules. It only matters when configure
+   has to download Qt.
+5. **`build\pylibs` and `install\` keep old files.** `pip --target` never uninstalls and
+   `cmake --install` never deletes. After the Python bump both were wiped, otherwise the cp314
+   binaries and `python314.dll` stay beside the new ones.
+6. **The usvfs stamp** (`build\usvfs-install\.mo2-usvfs-complete`) is keyed on toolchain, usvfs
+   revision and dirty state. A dependency or overlay change outside `repos\usvfs` does not
+   invalidate it: delete `build\usvfs-install` to force the rebuild.
+7. Not from this branch, present at baseline: `manifest authoring warning 81010003` on
+   `modorganizer\src\app.manifest`, and C4996 `getenv` warnings in plugin_python's
+   `tests\runner\*.cpp` (only built with tests on).
+
+## Running the tests
+
+**plugin_python** (pytest against `mobase`, gtest for the runner). Result on pybind11 3.1.0:
+ctest 7/7, pytest 22/22 including the four `shared_cpp_owner` tests, 6 runner gtests.
+
+1. Temporarily add `"gtest"` to the `dependencies` of the root `vcpkg.json`. Do not commit it.
+2. `cmake --preset vs2026 --log-level=VERBOSE -DBUILD_TESTING=ON`
+3. `cmake --build build --config RelWithDebInfo --target python-tests runner-tests -- -m -v:n -nologo`
+4. `ctest --test-dir build\plugin_python -C RelWithDebInfo --output-on-failure`
+5. Take `gtest` out again and configure with `-DBUILD_TESTING=OFF`.
+
+Formatting there uses clang-format 23.1.2 (the repo's pinned version), from a venv:
+`py -3.14 -m venv cf-venv`, `pip install clang-format==23.1.2`. Never the LLVM one on PATH.
+
+**usvfs** has its own suites behind its `testing` vcpkg feature: `shared_test`, `thooklib_test`,
+`tinjectlib_test`, `tvfs_test`, `usvfs_test_runner`, `usvfs_global_test_runner`. The last two
+inject usvfs into a child process and run file operations through the VFS, x86 and x64. They have
+**not been run yet** on this branch. Build usvfs standalone, outside the superbuild's build tree
+(test binaries land in `repos\usvfs\test\bin`, which is gitignored):
+
+```powershell
+cmake -S repos\usvfs -B <scratch>\ut-x64 -G "Visual Studio 18 2026" -A x64 -T v145 -DCMAKE_TOOLCHAIN_FILE=vcpkg\scripts\buildsystems\vcpkg.cmake -DVCPKG_TARGET_TRIPLET=x64-windows-static-md -DVCPKG_MANIFEST_FEATURES=testing -DBUILD_TESTING=ON "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=$env:LOCALAPPDATA/vcpkg/buildtrees;--x-packages-root=$env:LOCALAPPDATA/vcpkg/packages;--downloads-root=$env:LOCALAPPDATA/vcpkg/downloads" --log-level=VERBOSE
+```
+
+```powershell
+cmake --build <scratch>\ut-x64 --config RelWithDebInfo -- -m -v:n -nologo
+```
+
+```powershell
+ctest --test-dir <scratch>\ut-x64 -C RelWithDebInfo --output-on-failure
+```
+
+Repeat with `-A Win32`, `x86-windows-static-md` and `ut-Win32`. Each tree registers the `_x64` and
+the `_x86` test executables, so run ctest after both are built.
+
+## Start test without leaving a window on the desktop
+
+MO2 only runs from `install\`. An empty `ModOrganizer.ini` beside the exe makes it an empty
+portable instance. Run it from a **copy**, hidden, and end it by PID. Do not touch any other
+`ModOrganizer.exe`.
+
+```powershell
+$copy = "<scratch>\run-test"
+Copy-Item -Recurse install\bin $copy
+New-Item -ItemType File "$copy\ModOrganizer.ini" | Out-Null
+$p = Start-Process "$copy\ModOrganizer.exe" -WorkingDirectory $copy -WindowStyle Hidden -PassThru
+$log = "$copy\logs\mo_interface.log"; $sw = [Diagnostics.Stopwatch]::StartNew()
+while ($sw.Elapsed.TotalSeconds -lt 150) {
+  Start-Sleep -Milliseconds 500; $p.Refresh(); if ($p.HasExited) { break }
+  if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'managed game was not found' -Quiet)) { break }
+}
+$mods = if (-not $p.HasExited) { (Get-Process -Id $p.Id).Modules }
+if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
+Get-Content $log
+```
+
+- The log is written with a hidden window. The end state is the line
+  `Cannot open instance 'Portable', the managed game was not found in the INI file`: that is the
+  expected "no game selected" result, reached after every plugin has loaded.
+- It takes 45 to 50 seconds from a fresh copy, not 20. Killing it earlier interrupts plugin
+  loading, and the next start from the same copy then reports a plugin load failure. Use a fresh
+  copy each time.
+- Without the kill, MO2 shows a modal "Error" dialog and waits.
+- Worth checking in `$mods`: `python315.dll`, `mobase.cp315-win_amd64.pyd`, `usvfs_x64.dll`,
+  `Qt6Core.dll`, `plugin_python.dll`, and that nothing `*314*` is loaded or installed.
+- This does not prove usvfs works. That needs a real game launch and
+  `type overwrite` / `type chained patch` lines in the instance's `logs\usvfs-*.log` (BUILD.md).
+
+## How Leo wants the work logged and reported
+
+- One log file outside every repo that he tails (`..\cutting-edge.log` on the laptop). It is never
+  committed.
+- Before every command: a `>>> ` line with one sentence on what it does and why, then a `$ ` line
+  with the exact command. A header line with time and step before each step, a result line after.
+- Full output of every configure, build, install, vcpkg and bootstrap command is appended.
+  Configure with `--log-level=VERBOSE`, MSBuild with `-v:n` (not detailed or diagnostic).
+- On a failure: the error lines and one sentence on the conclusion and the next attempt. On a file
+  edit: one line naming the file and the change.
+- A short status after every finished step, and the checklist kept current.
+- One change per build. Fix warnings, do not suppress them. Do not skip targets. If a step cannot
+  be made to work, revert it, keep the rest, and report the error text.
+- Do not commit `.vs/launch.vs.json` or the `*_en.ts` churn that `lupdate` leaves in the
+  submodules. CRLF everywhere (check for bare LF before committing).
+
+## asmjit (step 6b): the plan, nothing done yet
+
+- The registry pins asmjit `fb9f82c` from 2016-11-11 with a 950-line CMake patch.
+- microsoft/vcpkg's port is labelled `2025-10-13`, but its portfile builds
+  `9eb6edbf711ceb25346ee40bae68b40a4505cdf5`, a commit from **2025-05-08**.
+- Upstream master is `c5e044a` from **2026-11-25**. So "cutting edge" means an overlay port on
+  upstream master, not the vcpkg version. Read the installed headers before writing code: the API
+  was renamed more than once since 2016.
+- Only usvfs uses asmjit: `src/thooklib/ttrampolinepool.cpp` and `.h` (hook trampolines, about 125
+  call sites) and `src/tinjectlib/injectlib.cpp` (the injection stub, about 110 call sites), x86 and x64.
+  The root `vcpkg.json` also lists asmjit as a dependency although nothing in the root build uses
+  it. usvfs has its own manifest, so the overlay has to be reachable from
+  `repos/usvfs/vcpkg-configuration.json` as well.
+- Old API in use: `JitRuntime`, `X86Assembler`, `newLabel`, `getCodeSize`, `relocCode`,
+  `getBuffer`, `embed`, `imm`, `dword_ptr`, `ptr`, `pushf`/`popf`.
+- Things to watch in the port: current asmjit returns an error instead of asserting when an
+  instruction cannot be encoded, so attach an error handler that fails loudly;
+  `mov(dword_ptr(rax), r10)` in the x64 barrier is a 64-bit store written with a 32-bit size hint;
+  `pushf`/`popf` may now mean the 16-bit forms; the generated code is position independent (every
+  call and jump goes through a register or a local label).
+- Acceptance, in this order:
+  1. Baseline: build usvfs standalone with tests on the **old** asmjit and run ctest, x64 and
+     Win32 (commands above). Record the numbers.
+  2. A small scratch harness that calls the four `TrampolinePool::storeStub`/`storeTrampoline`
+     variants and `WriteInjectionStub` with fixed inputs and dumps the generated bytes, with
+     addresses that differ per run replaced by names. Run it on the old asmjit first.
+  3. Port the code, run the harness again and compare **byte for byte**, x86 and x64. Any
+     difference has to be explained instruction by instruction.
+  4. Run the usvfs test suites again and compare with the baseline.
+  5. Only then the superbuild: delete `build\usvfs-install`, configure, build, install.
+- It goes into its own commits so it can be dropped alone. If it does not hold up, revert it and
+  report. Either way it still needs a real game launch by Leo.
+
+## Still open for Leo
+
+- Registry: publish pybind11 3.1.0 and mo2-dds-header may2026 (with the port fixes), later asmjit.
+- The inert per-repo manifests and the registry still name spdlog 1.15.3.
+- `docs/` is not updated: ARCHITECTURE (toolchain, baselines), README status, ADR-014 (lifted by
+  Leo on 2026-12-03), TRAPS (traps 1 and 2 above; `py` default; the claim that nobody defines
+  `SPDLOG_WCHAR_TO_UTF8_SUPPORT` no longer holds, the `wchar` feature does).
+- usvfs game-launch verification after any usvfs change.
