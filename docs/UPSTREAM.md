@@ -203,8 +203,18 @@ suites the superbuild never builds, and the workaround is a copy
 
 ---
 
-## Missing forks, and what they actually block
+## Python dependencies
 
+A finding that belongs to a Python package a plugin installs, not to a repository this build
+compiles. **Not counted above.**
+
+| Package | Defect | Where the fix is |
+|---|---|---|
+| `bain-wizard-interpreter` 1.0.4 (`Holt59/bain-wizard-interpreter`) | Requires `chardet` `>=5.2.0,<6.0.0`. Nothing needs the upper bound: the package makes one call, `chardet.detect()`, its 26 tests pass with 5.2.0 and with 7.7.0, and of 91 wizard scripts in its test data the two that the versions decode differently are UTF-8, which 7.7.0 says and 5.2.0 does not. pip cannot override a dependency's bound ([TRAPS.md](TRAPS.md#toolchain)), so the bound alone held `installer_wizard` on chardet 5.2.0 | `mo2-modern/bain-wizard-interpreter`, a fork: `main` mirrors upstream, `modern` carries one commit that lifts the bound. `installer_wizard`'s `plugin-requirements.txt` pins that commit. Upstream taking the change would end the fork; nothing was sent |
+
+---
+
+## Missing forks, and what they actually block
 Two upstream action repos are **not** forked into the org. Measured 2026-08-11; this had been
 recorded as one ten-minute task blocking Phase 4 entirely, and the two halves are not alike.
 

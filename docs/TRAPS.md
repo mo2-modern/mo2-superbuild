@@ -846,6 +846,28 @@ x86 with the same 78 gtest cases; the generated hook and injection code byte-ide
 cases of the dump harness ([ADR-029](DECISIONS.md#adr-029)). No game was started through that
 build.
 
+🪤 **pip cannot lift a version bound that a dependency declares, and a requirement pinned to a git
+commit is built on the machine that installs it.** `installer_wizard` installs
+`bain-wizard-interpreter`, whose 1.0.4 requires `chardet` below 6.
+
+- A requirements file that names `bain-wizard-interpreter==1.0.4` and `chardet==7.7.0` stops with
+  `ResolutionImpossible`. `--no-deps` is not accepted as a line in a requirements file, a
+  constraints file can only narrow, and pip has no override. The bound has to change in the
+  package's own metadata, which is why the organisation carries a fork of it
+  ([UPSTREAM.md](UPSTREAM.md#python-dependencies)).
+- The requirement is `bain-wizard-interpreter @ git+https://…@<commit>`. pip clones the
+  repository and builds the wheel itself, so the build now needs `git` on `PATH` and fetches
+  `poetry-core` for that step.
+- The fork's version is still 1.0.4, so the installed `bain_wizard_interpreter-1.0.4.dist-info`
+  has the same name as the release's. `direct_url.json` inside it names the repository and the
+  commit; that file is how to tell which one is installed.
+- The files come from a git checkout and carry its line endings, CRLF on a Windows machine with
+  git's default settings. Compared with the release's files after normalising line endings, all 33
+  are identical (2026-12-03).
+- To move the pin: commit on the fork's `modern`, then change the commit in
+  `plugin-requirements.txt`. A branch name instead of a commit would make two builds of the same
+  revision differ.
+
 ---
 
 ## Verification
