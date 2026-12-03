@@ -24,6 +24,10 @@ name: Build MO2
 #                         added four days earlier and never executed. It reported
 #                         30 plugins / 9 image plugins / 29 stylesheets / 18 licences
 #
+#   47007293786  93ae723  succeeded, 50 minutes, 2026-12-03 -- cold on all three
+#                         caches. The first run on Qt 6.12.1, vcpkg 6e8a494b and the
+#                         toolchain the image had moved to since September (below)
+#
 # ⚠️ There is still no `push` trigger on branches, only on `v*` tags, so a commit on
 # main is NOT checked automatically. Whatever HEAD is, it is likely ahead of the last
 # CI-tested commit -- check the run list before repeating any claim that CI verifies
@@ -52,8 +56,14 @@ jobs:
   build:
     # NOT windows-2025: that image is Visual Studio Enterprise 2022 17.14 with
     # toolsets v142/v143 only, and this tree needs v145. This label is VS
-    # Enterprise 2026 18.8 with v145 14.51.36247 and CMake 4.4.2, which is our
-    # exact pin. There is no windows-2026 image.
+    # Enterprise 2026 with v145. There is no windows-2026 image.
+    #
+    # The image is NOT a pin, and it moves without a commit here: it was VS 18.8,
+    # toolset 14.51.36247 and CMake 4.4.2 when this was written in August, and
+    # VS 18.12, compiler 19.52.37029 and CMake 4.5.0 (the last two per the run
+    # log and the image's readme) by image 20261123.321.1 in December. So a run that goes red with no change on main may be the
+    # image -- compare "The CXX compiler identification" against the last green
+    # run before looking anywhere else.
     runs-on: windows-2025-vs2026
     timeout-minutes: 300
 
