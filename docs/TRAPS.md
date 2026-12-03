@@ -702,6 +702,26 @@ configure if it is not there (`CMakeLists.txt`, after the 7zip rule). `dxcompile
 `dxil.dll` are also named in the manifest and also not deployed; upstream's 2.5.2.2 does not ship
 them either, and nothing was seen to ask for them.
 
+🔴 **From Qt 6.12 on, a page given to `setHtml()` without a base URL cannot load `qrc:`
+resources.** WebEngine 6.140 registers `qrc` as a local scheme (qtwebengine `e7c9a5bd96`,
+QTBUG-148477; its ChangeLog entry is filed under source-incompatible changes). `setHtml(html)`
+loads the text as a `data:` URL, which is not local, so a `<script src="qrc:/…">` in it is refused.
+Nothing fails loudly: the build is clean, `loadFinished(true)` arrives, the page paints its
+background. The only trace is a JavaScript console message.
+
+MO2's markdown page, used by the LOOT report and the update dialog, lost `qwebchannel.js` this way:
+a dark, empty report, and in `mo_interface.log` the error `Uncaught ReferenceError: QWebChannel is
+not defined`. **Search the log for the message instead of reading it**: MO2 logs the page's URL as
+the "file name", and for a `data:` page that is the whole document, a line of some 54,000
+characters with the message at its very end.
+
+The fix is a base URL that counts as local, `setHtml(html, QUrl("qrc:/"))` (modorganizer
+`e90a2662`). A file URL as base, or `load()` of the file, also work, but MO2's `MarkdownPage` lets
+only `qrc` and `data` navigate. This was measured with a standalone program that loads MO2's
+`markdown.html` each way against Qt 6.12.1; whoever adds a `setHtml()` call for a page that names
+`qrc:` needs the base URL too. Upstream has the same two calls and meets this when it moves to
+Qt 6.12.
+
 ---
 
 ## Verification
