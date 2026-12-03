@@ -57,6 +57,62 @@ spdlog needs no overlay: it was taken out of the registry's `packages` list (roo
 `default-features: false` and the features `tz-offset`, `wchar`. The registry entry for spdlog
 1.15.3 is dead weight until someone removes it.
 
+## Registry side: prepared on 2026-12-03, not published
+
+A clone of `mo2-modern/vcpkg-registry` next to the superbuild (`..\vcpkg-registry`) has a local
+branch `cutting-edge`: `main` (`b30c422`) plus three signed commits, made by the port bump recipe
+in ARCHITECTURE.md (port committed first, then `x-add-version`, folded into the same commit).
+Nothing is pushed.
+
+| Commit | Port | Version entry |
+| --- | --- | --- |
+| `3a60ae0` | pybind11 | `3.1.0` |
+| `82be9b3` | mo2-dds-header, with both port fixes | `may2026` |
+| `6b34bec` | asmjit, `asmjit.patch` removed, README row | `2026-11-25` (a `version-date`; it was the `version-string` `fb9f82c`) |
+
+The ports are the overlays' files with LF line endings (the registry's `.gitattributes` asks for
+LF); the asmjit portfile's first comment line no longer says "Overlay port". Checked: each version
+entry's `git-tree` is the committed port tree, and a scratch manifest whose registry is the local
+clone at `6b34bec` resolved and built all three for `x64-windows-static-md`. Not checked: x86, and
+a superbuild build against it.
+
+asmjit is the last commit on purpose: pushing `82be9b3` publishes the other two without it.
+
+To publish (the registry works on `main`, ADR-008):
+
+```powershell
+git -C ..\vcpkg-registry switch main
+```
+
+```powershell
+git -C ..\vcpkg-registry merge --ff-only cutting-edge
+```
+
+```powershell
+git -C ..\vcpkg-registry push origin main
+```
+
+### What the superbuild needs after the publish
+
+`<new>` is the registry commit that was pushed: `6b34becc6d64c8b9ecf55bb2a5497f5c5f466344` if the
+branch goes out unchanged.
+
+1. usvfs, one commit: in `repos/usvfs/vcpkg-configuration.json` set the baseline of the
+   `mo2-modern/vcpkg-registry` entry to `<new>` and delete the `"overlay-ports"` line; delete
+   `repos/usvfs/cmake/vcpkg-overlay-ports/`.
+2. Superbuild, one commit: in `vcpkg.json` set the same baseline to `<new>` and delete the
+   `"overlay-ports"` line; delete `cmake/vcpkg-overlay-ports/`; move the `repos/usvfs` gitlink to
+   the commit of step 1. The `packages` lists stay as they are: they already name the three ports.
+   The other per-repo manifests are inert in this build (ARCHITECTURE.md).
+3. Delete `build\usvfs-install`, then configure, build and install as below. In the three vcpkg
+   runs of the configure the ports must be listed as
+   `git+https://github.com/mo2-modern/vcpkg-registry@<tree>`, with the trees `9027f7bc` (pybind11),
+   `e530012a` (mo2-dds-header) and `d915b6a0` (asmjit), and none from a path inside the checkout.
+4. Start test as below. The usvfs suites and the dump harness if usvfs is to be re-proven.
+5. Docs: ADR-030 gets its end, the "Overlay ports" subsection and the registry baseline in
+   ARCHITECTURE.md go, the "Registry ports" table in UPSTREAM.md turns into published fixes, and
+   the overlay section of this note goes.
+
 ## What a fresh machine needs (as observed on the laptop)
 
 - **Visual Studio 2026**, toolset v145. Observed: Enterprise 18.13 (Insiders channel), MSVC 14.52,
@@ -282,7 +338,11 @@ Get-Content $log
 
 ## Still open for Leo
 
-- Registry: publish pybind11 3.1.0, mo2-dds-header may2026 (with the port fixes) and asmjit `c5e044a`.
+- Registry: publish pybind11 3.1.0, mo2-dds-header may2026 (with the port fixes) and asmjit
+  `c5e044a`. The commits are prepared locally (see "Registry side" above); then do the superbuild
+  follow-up listed there.
+- The asmjit dump harness is in no repository. It is kept next to the superbuild checkout, in
+  `..\asmjit-dump-harness`, with a how-to and the reference dumps.
 - The inert per-repo manifests and the registry still name spdlog 1.15.3.
 - `docs/` and `README.md` are updated (2026-12-03); `docs/history/` is frozen and was left alone.
   The commit messages of the asmjit step say "950-line patch"; the file has 906 lines.
