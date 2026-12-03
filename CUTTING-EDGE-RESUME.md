@@ -73,8 +73,9 @@ Nothing is pushed.
 The ports are the overlays' files with LF line endings (the registry's `.gitattributes` asks for
 LF); the asmjit portfile's first comment line no longer says "Overlay port". Checked: each version
 entry's `git-tree` is the committed port tree, and a scratch manifest whose registry is the local
-clone at `6b34bec` resolved and built all three for `x64-windows-static-md`. Not checked: x86, and
-a superbuild build against it.
+clone at `6b34bec` resolved and built all three for `x64-windows-static-md` and for
+`x86-windows-static-md`, the two triplets usvfs uses. Not checked: a superbuild build against the
+published registry.
 
 asmjit is the last commit on purpose: pushing `82be9b3` publishes the other two without it.
 
