@@ -170,6 +170,12 @@ submodules; commit them and rebuild before trusting anything.
 the script and once by asking GitHub directly for each `refs/heads/master`. Upstream has not moved
 since the last sync.
 
+**Synced 2026-12-03:** 19 repositories were one commit behind, and all 19 merged without conflict.
+Seventeen of those commits are the same thing — `pre-commit.ci` bumping its hook pins, with a line
+or two of reformatting in `uibase`, `bsatk` and `plugin_python`. Two change behaviour:
+`modorganizer` writes `\r\n` after modlist comment lines (#2439) and `basic_games` accepts
+DX12-only Witcher 3 installs (#237).
+
 ### Staying upstream-conformant
 
 Verified 2026-08-09: **upstream has no written `CONTRIBUTING.md`**, no CLA, no DCO. The contract is
