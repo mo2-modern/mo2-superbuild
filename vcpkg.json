@@ -28,7 +28,11 @@
     "mo2-dds-header",
     "mo2-libbsarch",
     "pybind11",
-    "spdlog",
+    {
+      "name": "spdlog",
+      "default-features": false,
+      "features": ["tz-offset", "wchar"]
+    },
     "tomlplusplus",
     "zlib"
   ],
@@ -49,7 +53,7 @@
         "kind": "git",
         "repository": "https://github.com/mo2-modern/vcpkg-registry",
         "baseline": "b30c4220b422bd58b18dc28e92337a20127cb1e2",
-        "packages": ["mo2-*", "7zip", "asmjit", "libloot", "pybind11", "spdlog"]
+        "packages": ["mo2-*", "7zip", "asmjit", "libloot", "pybind11"]
       }
     ]
   }
