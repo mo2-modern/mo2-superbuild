@@ -37,6 +37,7 @@
     "zlib"
   ],
   "vcpkg-configuration": {
+    "overlay-ports": ["cmake/vcpkg-overlay-ports"],
     "default-registry": {
       "kind": "git",
       "repository": "https://github.com/Microsoft/vcpkg",
