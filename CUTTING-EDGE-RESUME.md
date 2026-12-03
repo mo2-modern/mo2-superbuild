@@ -19,7 +19,7 @@ started as an empty portable instance.
 | 4 | pybind11 | 2.13.6 | 3.1.0 | green after one source fix; plugin_python tests pass | superbuild `531515a`, plugin_python `09bbf3b` |
 | 5 | Python | 3.14 | 3.15.2 | green, start test passed | superbuild `a1273c5`, cmake_common `725f749` |
 | 6a | mo2-dds-header (DirectXTex `DDS.h`) | jun2024 | may2026 | green after a port fix | superbuild `018abdf` |
-| 6b | asmjit | `fb9f82c` (2016-11-11) | upstream master `c5e044a` (2026-11-25) planned | **not started**, see below | — |
+| 6b | asmjit | `fb9f82c` (2016-11-11) | upstream master `c5e044a` (2026-11-25) | green: generated code byte-identical, usvfs suites 12/12, start test passed; game launch open, see below | usvfs `72ef1e9`, superbuild: the commit after `9a89324` |
 | 7 | Full clean rebuild, wipe and reinstall `install\` | | | not started | — |
 | 8 | Start test from a copy, read the log | | | not started (passed once after step 5) | — |
 
@@ -27,7 +27,7 @@ Already current, nothing to do: Qt 6.12.1, PyQt6 6.12.1, SIP 6.17.3, PyQt6-sip 1
 pin `4c759852`, 7zip 26.06, libloot 0.29.8, mo2-libbsarch 0.1.2, Explorer++ 1.4.0, the nine
 stylesheets, the GitHub Actions majors, and every pin in `cmake/aqt-requirements.txt`.
 
-The only source fix so far is in plugin_python, `shared_cpp_owner.h`: pybind11 3 has smart_holder
+Apart from the asmjit port in usvfs (see below), the only source fix is in plugin_python, `shared_cpp_owner.h`: pybind11 3 has smart_holder
 built in, so its `std::shared_ptr<T>` caster no longer has the `holder` member that
 `shared_cpp_owner_caster` replaces. `MO2_PYBIND11_SHARED_CPP_HOLDER` now opts each type (and
 `const` type) out through pybind11's own trait
@@ -40,14 +40,16 @@ as 7d34839 in cutting-edge.log name the same changes.
 
 ## Overlay ports, and what the registry must publish later
 
-`vcpkg.json` now has `"overlay-ports": ["cmake/vcpkg-overlay-ports"]`. Both overlays are stand-ins
-for a `mo2-modern/vcpkg-registry` release that has not happened; nothing was pushed to the
-registry. Once it publishes, delete the overlay and move the registry baseline instead.
+`vcpkg.json` now has `"overlay-ports": ["cmake/vcpkg-overlay-ports", "repos/usvfs/cmake/vcpkg-overlay-ports"]`.
+The overlays are stand-ins for a `mo2-modern/vcpkg-registry` release that has not happened; nothing
+was pushed to the registry. Once it publishes, delete the overlay and move the registry baseline
+instead.
 
 | Overlay | Why it exists | Registry must publish |
 | --- | --- | --- |
 | `cmake/vcpkg-overlay-ports/pybind11` | The registry port at 3.1.0. The registry port is kept (not microsoft/vcpkg's) because it sets `PYBIND11_NOPYTHON=ON` and has no `python3` dependency; microsoft's port would build CPython. | pybind11 3.1.0 |
 | `cmake/vcpkg-overlay-ports/mo2-dds-header` | may2026, plus two fixes to the port: the download gets a version-specific file name and is installed as `DDS.h` with `RENAME`, and the DirectXTex licence is installed. | mo2-dds-header may2026 **with both port fixes** |
+| `repos/usvfs/cmake/vcpkg-overlay-ports/asmjit` | Upstream master `c5e044a`, no source patch. It lives in usvfs because usvfs resolves through its own `vcpkg-configuration.json`; the root manifest lists the same directory so that both resolve the same asmjit. | asmjit `c5e044a` (the registry port's 950-line patch goes away) |
 
 spdlog needs no overlay: it was taken out of the registry's `packages` list (root `vcpkg.json` and
 `repos/usvfs/vcpkg-configuration.json`), so it now comes from microsoft/vcpkg with
@@ -139,9 +141,10 @@ Formatting there uses clang-format 23.1.2 (the repo's pinned version), from a ve
 
 **usvfs** has its own suites behind its `testing` vcpkg feature: `shared_test`, `thooklib_test`,
 `tinjectlib_test`, `tvfs_test`, `usvfs_test_runner`, `usvfs_global_test_runner`. The last two
-inject usvfs into a child process and run file operations through the VFS, x86 and x64. They have
-**not been run yet** on this branch. Build usvfs standalone, outside the superbuild's build tree
-(test binaries land in `repos\usvfs\test\bin`, which is gitignored):
+inject usvfs into a child process and run file operations through the VFS, x86 and x64. They were
+run on 2026-12-03 for the asmjit step: 12 of 12 on the old and on the new asmjit. Build usvfs
+standalone, outside the superbuild's build tree (test binaries land in `repos\usvfs\test\bin`,
+which is gitignored):
 
 ```powershell
 cmake -S repos\usvfs -B <scratch>\ut-x64 -G "Visual Studio 18 2026" -A x64 -T v145 -DCMAKE_TOOLCHAIN_FILE=vcpkg\scripts\buildsystems\vcpkg.cmake -DVCPKG_TARGET_TRIPLET=x64-windows-static-md -DVCPKG_MANIFEST_FEATURES=testing -DBUILD_TESTING=ON "-DVCPKG_INSTALL_OPTIONS=--x-buildtrees-root=$env:LOCALAPPDATA/vcpkg/buildtrees;--x-packages-root=$env:LOCALAPPDATA/vcpkg/packages;--downloads-root=$env:LOCALAPPDATA/vcpkg/downloads" --log-level=VERBOSE
@@ -157,6 +160,17 @@ ctest --test-dir <scratch>\ut-x64 -C RelWithDebInfo --output-on-failure
 
 Repeat with `-A Win32`, `x86-windows-static-md` and `ut-Win32`. Each tree registers the `_x64` and
 the `_x86` test executables, so run ctest after both are built.
+
+Two things the commands above do not tell you:
+
+- A RelWithDebInfo build leaves `usvfs_x64.dll`, `usvfs_x86.dll` and the two proxies in the build
+  trees, but the suites load them from the source tree. Before ctest, copy the DLLs (with PDBs) and
+  `usvfs_proxy_x64.exe` / `usvfs_proxy_x86.exe` from `<tree>\src\usvfs_dll\RelWithDebInfo` and
+  `<tree>\src\usvfs_proxy\RelWithDebInfo` into `repos\usvfs\lib`, and the proxies into
+  `repos\usvfs\bin` as well. Both folders are gitignored. Check their timestamps: a stale DLL there
+  is what the suites test.
+- Do not put the trees under `%TEMP%`. MSBuild warns MSB8029 there, and an incremental build then
+  recompiled thooklib without relinking `usvfs_x64.dll`. Build with `--clean-first` or elsewhere.
 
 ## Start test without leaving a window on the desktop
 
@@ -207,42 +221,52 @@ Get-Content $log
 - Do not commit `.vs/launch.vs.json` or the `*_en.ts` churn that `lupdate` leaves in the
   submodules. CRLF everywhere (check for bare LF before committing).
 
-## asmjit (step 6b): the plan, nothing done yet
+## asmjit (step 6b): done on 2026-12-03, game launch still open
 
-- The registry pins asmjit `fb9f82c` from 2016-11-11 with a 950-line CMake patch.
-- microsoft/vcpkg's port is labelled `2025-10-13`, but its portfile builds
-  `9eb6edbf711ceb25346ee40bae68b40a4505cdf5`, a commit from **2025-05-08**.
-- Upstream master is `c5e044a` from **2026-11-25**. So "cutting edge" means an overlay port on
-  upstream master, not the vcpkg version. Read the installed headers before writing code: the API
-  was renamed more than once since 2016.
-- Only usvfs uses asmjit: `src/thooklib/ttrampolinepool.cpp` and `.h` (hook trampolines, about 125
-  call sites) and `src/tinjectlib/injectlib.cpp` (the injection stub, about 110 call sites), x86 and x64.
-  The root `vcpkg.json` also lists asmjit as a dependency although nothing in the root build uses
-  it. usvfs has its own manifest, so the overlay has to be reachable from
-  `repos/usvfs/vcpkg-configuration.json` as well.
-- Old API in use: `JitRuntime`, `X86Assembler`, `newLabel`, `getCodeSize`, `relocCode`,
-  `getBuffer`, `embed`, `imm`, `dword_ptr`, `ptr`, `pushf`/`popf`.
-- Things to watch in the port: current asmjit returns an error instead of asserting when an
-  instruction cannot be encoded, so attach an error handler that fails loudly;
-  `mov(dword_ptr(rax), r10)` in the x64 barrier is a 64-bit store written with a 32-bit size hint;
-  `pushf`/`popf` may now mean the 16-bit forms; the generated code is position independent (every
-  call and jump goes through a register or a local label).
-- Acceptance, in this order:
-  1. Baseline: build usvfs standalone with tests on the **old** asmjit and run ctest, x64 and
-     Win32 (commands above). Record the numbers.
-  2. A small scratch harness that calls the four `TrampolinePool::storeStub`/`storeTrampoline`
-     variants and `WriteInjectionStub` with fixed inputs and dumps the generated bytes, with
-     addresses that differ per run replaced by names. Run it on the old asmjit first.
-  3. Port the code, run the harness again and compare **byte for byte**, x86 and x64. Any
-     difference has to be explained instruction by instruction.
-  4. Run the usvfs test suites again and compare with the baseline.
-  5. Only then the superbuild: delete `build\usvfs-install`, configure, build, install.
-- It goes into its own commits so it can be dropped alone. If it does not hold up, revert it and
-  report. Either way it still needs a real game launch by Leo.
+- Before: the registry's asmjit `fb9f82c` from 2016-11-11 with a 950-line CMake patch.
+  microsoft/vcpkg's port is labelled `2025-10-13` but builds a commit from 2025-05-08. Now: the
+  overlay port in usvfs on upstream master `c5e044a` (2026-11-25, reports itself as 1.25.0).
+- Only usvfs uses asmjit. Ported: `src/thooklib/ttrampolinepool.cpp` and `.h` (hook trampolines),
+  `src/tinjectlib/injectlib.cpp` (the injection stub), the two `asmjit_sane.h` and one include in
+  `hooklib.cpp`. The root `vcpkg.json` still lists asmjit as a dependency although nothing in the
+  root build uses it.
+- API, old to new: `JitRuntime` + `X86Assembler` to `CodeHolder` (`init(Environment::host())`) +
+  `x86::Assembler`; `newLabel` to `new_label`; `getCodeSize` to `code_size()` on the holder and
+  `offset()` on the assembler; `relocCode(spot)` to `flatten()`, `relocate_to_base(spot)`,
+  `copy_flattened_data(spot, size)`; `getBuffer` to `buffer_data`; the type `Ptr` is gone.
+- What the new asmjit does differently, and what the port does about it:
+  - `<asmjit/asmjit.h>` is an empty file upstream and is not installed. Include `<asmjit/x86.h>`.
+  - `pushf`/`popf` are the 16-bit forms now (`66 9C`, `66 9D`). The code uses `pushfq`/`popfq` on
+    x64 and `pushfd`/`popfd` on x86.
+  - A register-to-register `mov` is encoded as `89 /r`; the 2016 asmjit emitted `8B /r`. Both do
+    the same. `mod_rm()` at three sites keeps the old bytes, only so that old and new compare equal.
+  - It reports an instruction it cannot encode as an error and carries on. `HostCode` (one small
+    class in each of the two files) installs an error handler and throws before code is copied to
+    a trampoline buffer or written to the target process. Checked once on x64 and x86 with a
+    deliberately unencodable instruction that was removed again.
+  - `mov(dword_ptr(rax), r10)` in the x64 barrier stays as it was: the new asmjit emits the same
+    64-bit store (`4C 89 10`).
+- How it was checked against the old asmjit:
+  - The usvfs suites: ctest 12 of 12 on both, 39 gtest cases per architecture (78), the same list
+    of cases. (Adding up gtest's `PASSED n` lines gives 86, because the child processes of
+    `usvfs_global_test` print their 4 cases a second time.)
+  - A scratch harness that calls the four `TrampolinePool::storeStub`/`storeTrampoline` variants
+    and `WriteInjectionStub` with fixed inputs and dumps the bytes: 55 cases (31 x64, 24 x86), all
+    byte-identical. It reaches every emit statement of both files but never runs the code.
+  - Run by the suites: on x64 `storeTrampoline` and `storeStub` with a return address (hook type
+    "chained patch") and `storeTrampoline` with a preamble ("overwrite"); on x86 `storeTrampoline`
+    and `storeStub` with a preamble; the injection stub in a child process on both.
+  - Only generated and compared, run by no test: x64 `storeStub` with a preamble including
+    `copyCode`, the x86 return-address variants, the stub's failure branch (`int3`).
+  - Covered by nothing: the "buffer full, allocate another" path, `InjectDLLRemoteThread`
+    (disabled upstream), and a real game launch.
+  - Superbuild: usvfs x86 and x64 rebuilt, 0 warnings, installed, start test passed.
+- To drop the step alone: revert the superbuild commit of this step and usvfs `72ef1e9`, then
+  delete `build\usvfs-install`.
 
 ## Still open for Leo
 
-- Registry: publish pybind11 3.1.0 and mo2-dds-header may2026 (with the port fixes), later asmjit.
+- Registry: publish pybind11 3.1.0, mo2-dds-header may2026 (with the port fixes) and asmjit `c5e044a`.
 - The inert per-repo manifests and the registry still name spdlog 1.15.3.
 - `docs/` is not updated: ARCHITECTURE (toolchain, baselines), README status, ADR-014 (lifted by
   Leo on 2026-12-03), TRAPS (traps 1 and 2 above; `py` default; the claim that nobody defines
