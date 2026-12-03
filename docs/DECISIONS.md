@@ -41,7 +41,7 @@ verify) and several decisions look wrong without it.
 | [026](#adr-026) | Show the project in the MO2 Discord before submitting anything upstream | Accepted |
 | [027](#adr-027) | `mob` is retired — the superbuild is the only way to build this | Accepted |
 | [028](#adr-028) | Releases use upstream's version plus a fourth segment | Accepted |
-| [029](#adr-029) | asmjit follows upstream; a port of it is accepted on byte-identical generated code | Accepted — **game-launch check still open** |
+| [029](#adr-029) | asmjit follows upstream; a port of it is accepted on byte-identical generated code | Accepted — game launch verified 2026-12-03 |
 | [030](#adr-030) | A port the registry has not published yet is served from an overlay in the repository | Accepted — temporary by design |
 
 ---
@@ -765,7 +765,7 @@ do not report.
 
 ## ADR-029
 ### asmjit follows upstream, and a port of it is accepted on byte-identical generated code
-**2026-12-03 · Accepted — the game-launch check is still open**
+**2026-12-03 · Accepted · game launch verified the same day**
 
 usvfs builds its hook trampolines and its injection stub with asmjit. The registry pinned asmjit
 `fb9f82c` from 2016-11-11 behind a 906-line patch; its README calls that "a (very) old version". The
@@ -805,9 +805,17 @@ on both architectures, with a deliberately unencodable instruction that was remo
 x64, `storeTrampoline` and `storeStub` with a return address and `storeTrampoline` with a preamble;
 on x86, both with a preamble; and the injection stub in a child process on both. They do not run
 x64 `storeStub` with a preamble, the x86 return-address variants, or the stub's failure branch.
-**No game has been launched through MO2 on this build**, so
-[BUILD.md](BUILD.md#proof-that-usvfs-actually-worked)'s proof of hooking is outstanding. Until it
-exists, this move is unrefuted rather than verified.
+When this was accepted **no game had been launched through MO2 on this build**, so
+[BUILD.md](BUILD.md#proof-that-usvfs-actually-worked)'s proof of hooking was outstanding and the
+move was unrefuted rather than verified.
+
+✅ **A game was launched later the same day.** The owner started Skyrim SE through MO2 from this
+build, with the unofficial patch and a texture overhaul enabled, and the textures were loaded in
+the game. The usvfs log of that session meets BUILD.md's proof: injection into eight processes
+(four programs, each started twice: the script extender's loader, the game, LOOT and lootcli),
+`inithooks … successful` in every one, 360 hooks of `type overwrite` and 8 of `type chained
+patch`. All eight processes were 64-bit. **The x86 code was not run by this**: it stands on the
+byte comparison and the x86 suites.
 
 **Dropping it** is two reverts — usvfs `72ef1e9` and the superbuild commit that moved the gitlink —
 followed by deleting `build\usvfs-install`.

@@ -20,7 +20,7 @@ an empty portable instance.
 | 4 | pybind11 | 2.13.6 | 3.1.0 | green after one source fix; plugin_python tests pass | superbuild `531515a`, plugin_python `09bbf3b` |
 | 5 | Python | 3.14 | 3.15.2 | green, start test passed | superbuild `a1273c5`, cmake_common `725f749` |
 | 6a | mo2-dds-header (DirectXTex `DDS.h`) | jun2024 | may2026 | green after a port fix | superbuild `018abdf` |
-| 6b | asmjit | `fb9f82c` (2016-11-11) | upstream master `c5e044a` (2026-11-25) | green: generated code byte-identical, usvfs suites 12/12, start test passed; game launch open, see below | usvfs `72ef1e9`, superbuild: the commit after `9a89324` |
+| 6b | asmjit | `fb9f82c` (2016-11-11) | upstream master `c5e044a` (2026-11-25) | green: generated code byte-identical, usvfs suites 12/12, start test passed; game launch verified by Leo, see below | usvfs `72ef1e9`, superbuild: the commit after `9a89324` |
 | 7 | Full clean rebuild, wipe and reinstall `install\` | | | green at superbuild `872d6bd`, usvfs `72ef1e9`: 0 errors, 1 warning not from this branch, 1222 files installed | — |
 | 8 | Start test from a copy, read the log | | | passed on the clean rebuild, as a forced portable instance (see below) | — |
 
@@ -294,7 +294,7 @@ Get-Content $log
 - Do not commit `.vs/launch.vs.json` or the `*_en.ts` churn that `lupdate` leaves in the
   submodules. CRLF everywhere (check for bare LF before committing).
 
-## asmjit (step 6b): done on 2026-12-03, game launch still open
+## asmjit (step 6b): done on 2026-12-03, game launch verified the same day
 
 - Before: the registry's asmjit `fb9f82c` from 2016-11-11 with a 906-line CMake patch.
   microsoft/vcpkg's port is labelled `2025-10-13` but builds a commit from 2025-05-08. Now: the
@@ -332,8 +332,13 @@ Get-Content $log
   - Only generated and compared, run by no test: x64 `storeStub` with a preamble including
     `copyCode`, the x86 return-address variants, the stub's failure branch (`int3`).
   - Covered by nothing: the "buffer full, allocate another" path, `InjectDLLRemoteThread`
-    (disabled upstream), and a real game launch.
+    (disabled upstream), and, when this was written, a real game launch.
   - Superbuild: usvfs x86 and x64 rebuilt, 0 warnings, installed, start test passed.
+  - Game launch, 2026-12-03: Leo started Skyrim SE through MO2 from this build with USSEP and
+    Noble Skyrim enabled, and the textures were loaded. The usvfs log of that session shows
+    injection into eight processes (loader and game twice, LOOT and lootcli), 8 times
+    `inithooks … successful`, 360 hooks `type overwrite` and 8 `type chained patch`. All x64; the
+    x86 code was not run by it.
 - To drop the step alone: revert the superbuild commit of this step and usvfs `72ef1e9`, then
   delete `build\usvfs-install`.
 

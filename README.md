@@ -183,10 +183,9 @@ upstream's file, it is not a compiler warning, and it predates this build.
 That exercise does not cover usvfs *hooking*, which requires launching a game through MO2 and
 reading the result out of the instance log. See [TRAPS.md](docs/TRAPS.md#verification).
 
-**That check has not been run since asmjit moved to upstream master.** The hook code usvfs
-generates is byte-identical to what the old asmjit produced in every case that was dumped, and
-usvfs's own suites pass, but no game has been launched through this build
-([ADR-029](docs/DECISIONS.md#adr-029)).
+**That check was run on 2026-12-03, after asmjit moved to upstream master.** The owner launched
+Skyrim SE through MO2 from this build with two mods enabled, and their textures were loaded in the
+game; the usvfs log of that session shows the hooks ([ADR-029](docs/DECISIONS.md#adr-029)).
 
 ## Contributing
 
