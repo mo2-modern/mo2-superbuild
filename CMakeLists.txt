@@ -819,7 +819,7 @@ mo2_add_repo(bsapacker)
 # a survey of find_package(mo2-*) misses entirely.
 mo2_add_repo(modorganizer)
 
-# --- Python proxy: pybind11 + SIP + PyQt against Python 3.14 ---
+# --- Python proxy: pybind11 + SIP + PyQt against Python 3.15 ---
 # mo2_python_install_pyqt() pip-installs PyQt6 into ${CMAKE_BINARY_DIR}/pylibs.
 # In the superbuild that is the top-level build directory, so there is one shared
 # pylibs rather than one per repository -- which also avoids the stale *.dist-info

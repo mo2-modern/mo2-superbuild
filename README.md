@@ -33,7 +33,7 @@ points it at any checkout you like.
 | Requirement | Notes |
 | --- | --- |
 | Visual Studio 2026, v145 toolset | The C++/CLI plugins require MSBuild; no Ninja-only setup can build them. `.vsconfig` lists the components to select. |
-| Python 3.14, with development headers | Use the python.org installer. CMake locates it through the registry, not `PATH`. |
+| Python 3.15, with development headers | Use the python.org installer. CMake locates it through the registry, not `PATH`. |
 | Git, on `PATH` | Used to clone, and again during configure to fetch the Qt installer. |
 | ~25 GB free disk space | Qt is 3.3 GB; vcpkg packages, usvfs build trees and the output account for the rest. **Roughly 3 GB of it goes to `%LOCALAPPDATA%\vcpkg`, not to the drive you cloned to** — vcpkg's build trees, packages and downloads are redirected there to keep them out of the workspace. |
 
