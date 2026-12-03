@@ -77,7 +77,7 @@ py -3.14 -m pre_commit run --files <changed files>   # format without committing
 
 Expect the reformat-then-recommit loop on C++ changes.
 
-🚫 **Never hand-format with the LLVM clang-format on PATH (22.1.8)** — it matches **no** repo's pin.
+🚫 **Never hand-format with the clang-format of an LLVM install (23.1.7)** — it matches **no** repo's pin.
 🚫 **Never use `sed -i` or any LF-writing tool.** See [TRAPS.md](TRAPS.md#editing-source) — this cost
 a force-push once.
 🚫 **Never add AI/assistant attribution to commits or PRs.** No `Co-Authored-By`, no "Generated

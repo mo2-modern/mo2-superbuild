@@ -276,6 +276,10 @@ Commits are safe because pre-commit fetches the correct binary **per repo**. **N
 with the LLVM clang-format on PATH (22.1.8) — it matches no repo's pin.** To format without
 committing: `py -3.14 -m pre_commit run --files <changed files>`.
 
+🕰 2026-12-03: on the machine of that day no LLVM was installed at all; 23.1.7 is now, not on PATH,
+and it matches no pin either. `py -3.14` had no `pre_commit` module there; `uvx pre-commit run
+--files <changed files>` ran the same hooks from the same configuration.
+
 **`.git/hooks` is not cloned.** A fresh clone commits unchecked. Reinstall per repo with
 `py -3.14 -m pre_commit install`. This rule sat in the docs unimplemented for the whole of Phase 0–2
 — only `mob` and `cmake_common` ever had hooks, and two commits bypassed clang-format silently.
@@ -804,6 +808,43 @@ runtime on every user's machine) and rewriting the wrapper, with no OMOD archive
 result. Decided against on 2026-12-03: 2.2.2 is the newest version that runs on .NET Framework, and
 it stays. `RtfPipe` in the same reference list is a different case: its 2.0 kept the one call the
 plugin makes and was taken.
+
+🪤 **Installing a newer Windows SDK does not move the build to it, except for one file, and what
+vcpkg builds follows a different rule.** Measured on 2026-12-03 on a Windows 10.0.26100 machine
+after SDK 10.0.28000 was installed next to 10.0.26100:
+
+- **The projects stay on 26100.** For a project whose `cmake_minimum_required` is below 3.27 — the
+  superbuild asks for 3.25, usvfs for 3.16 — the Visual Studio generator takes the SDK whose version
+  equals the host's Windows version when that SDK is installed, and the newest one only otherwise
+  (policy CMP0149). CMake 4.3.1 and 4.5.1 behave the same. So two machines with the same two SDKs
+  installed build against different ones when their Windows versions differ. The generated projects
+  say which: `WindowsTargetPlatformVersion` in any `.vcxproj`.
+- **vcpkg takes the newest.** It builds its ports in the compiler's own environment, which picks
+  the newest SDK, and its package hash does not contain the SDK. A port built from now on is
+  compiled against 28000, while everything already in the binary cache keeps the SDK it was built
+  with, under the same hash.
+- **`d3dcompiler_47.dll` changed at once.** The superbuild ships the copy from
+  `Windows Kits\10\Redist\D3D\x64`, a folder that has no version in its path. Installing 28000
+  replaced that copy, and the next `cmake --install` put version 10.0.28000.2957 into `bin\dlls`,
+  with the projects still on 26100.
+- **To select an SDK,** set `CMAKE_SYSTEM_VERSION` to it (`10.0.28000.0`). The `WindowsSDKVersion`
+  environment variable has no effect under the old policy. The nested usvfs builds receive only the
+  generator, the architecture, the toolset and the toolchain file from the superbuild, so a
+  selection that must reach them has to be in the toolchain file or in usvfs itself. For a test, a
+  toolchain file outside the repository that sets the variable and then includes vcpkg's
+  `scripts/buildsystems/vcpkg.cmake` does it.
+
+**A selection of 28000 is not committed, because CI could not configure with it.** The readme of
+the runner image `windows-2025-vs2026`, image version 20261123.321.1, lists one installed Windows
+SDK, 10.0.26100.0. Check that readme (`actions/runner-images`) again before pinning a newer SDK
+in a preset, and move `Windows11SDK.26100` in `.vsconfig` with it.
+
+✅ The tree was tested against 28000 once, that way, on the same day: built from nothing in a tree
+of its own with every vcpkg port rebuilt from source into a cache of its own, 0 errors and no
+warning that the 26100 build does not have; start run clean; usvfs's suites 12 of 12 on x64 and
+x86 with the same 78 gtest cases; the generated hook and injection code byte-identical in 55 of 55
+cases of the dump harness ([ADR-029](DECISIONS.md#adr-029)). No game was started through that
+build.
 
 ---
 

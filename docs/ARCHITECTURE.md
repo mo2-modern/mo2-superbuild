@@ -31,11 +31,12 @@ There used to be a second, unpublished tree built around `mob`. It is retired
 |---|---|---|
 | Visual Studio | **2026** (18.x, Community) | generator `Visual Studio 18 2026`; VS2022 kept as fallback |
 | MSVC toolset | **v145** (14.5x) | ABI-compatible with all of 14.x — [ADR-005](DECISIONS.md#adr-005). The minor is whatever Visual Studio last updated to, not a pin: 14.51 on the 2026-09-13 build, 14.52 on the 2026-12-03 one |
-| CMake | whatever VS ships (**4.3.1**) | The superbuild requires 3.25 and needs no standalone install. [ADR-004](DECISIONS.md#adr-004) put mob on 4.4.2 first on `PATH`; with mob retired that only matters for reading older notes |
+| CMake | whatever VS ships (**4.3.1**) | The superbuild requires 3.25 and needs no standalone install. [ADR-004](DECISIONS.md#adr-004) put mob on 4.4.2 first on `PATH`; with mob retired that only matters for reading older notes. A standalone 4.5.1 built the tree from nothing on 2026-12-03, in a build tree of its own: one CMake version per build tree ([TRAPS.md](TRAPS.md#toolchain)) |
+| Windows SDK | **10.0.26100** | the component is named in `.vsconfig`. CMake takes the SDK that matches the host's Windows, not the newest installed; 10.0.28000 was tested and is not selected — see [TRAPS.md](TRAPS.md#toolchain) |
 | Qt | **6.12.1** `msvc2022_64` | via `aqtinstall` from git; 3.3 GB; `qt_vs` stays `2022`. Qt WebEngine is versioned separately from 6.12 on and reports **6.140.0** — see [TRAPS.md](TRAPS.md#toolchain) |
 | Python (build) | **3.15** | found by CMake through the registry, not PATH. The pin is `MO2_PYTHON_VERSION` in `cmake_common`; 3.15.2 on the 2026-12-03 build |
 | Python (tooling) | **3.14** | `pre-commit` — always `py -3.14 -m <tool>`, because a bare `py` is the newest Python installed ([TRAPS.md](TRAPS.md#toolchain)). The Qt download runs `aqt` from a venv of its own, created with `py -3` |
-| LLVM | 22.1.8 | clangd / clang-tidy / clang-cl; **not** on the global PATH |
+| LLVM | 23.1.7 | clangd / clang-tidy / clang-cl; **not** on the global PATH. Optional: the build does not use it |
 | vcpkg | pinned clone | baselines unified at HEAD |
 
 Upstream is on VS2022 / v143 / CMake 3.31.6 / Python 3.13. Every one of those moved.
