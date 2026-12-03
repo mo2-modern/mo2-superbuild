@@ -787,6 +787,24 @@ loaded at start instead of at the first web view. The install dialog's tutorial 
 `QQuickWidget` as well and does the same to that dialog; that is not handled. Take the workaround
 out when Qt fixes the bug.
 
+🪤 **`OMODFramework` 3.x is not a newer 2.2.2, and `installer_omod` cannot use it.** NuGet lists
+3.0.1 as the latest version of `OMODFramework` and `OMODFramework.Scripting`, two releases ahead of
+the 2.2.2 that `installer_omod` references. It is a different package under the same name:
+
+- 3.0.1 ships assemblies for .NET 5, .NET Core 3.1 and .NET Standard 2.1 only. The plugin is C++/CLI
+  on .NET Framework, which implements .NET Standard up to 2.0. A restore for a .NET Framework 4.8.1
+  project stops with `NU1202: Package OMODFramework 3.0.1 is not compatible with net481`.
+- Upstream's own note on 3.0.0 calls it "a complete overhaul and basically an entirely new package".
+  The types the plugin's wrapper is written against (`Framework`, `ScriptRunner`, `IScriptFunctions`,
+  `ICodeProgress`, `ILogger` and the settings classes) are gone or renamed.
+- `erri120/OMODFramework` is archived; its last release is 3.0.1 of 2021-03-25.
+
+Using 3.x would mean compiling the plugin for modern .NET (`/clr:netcore`, and a .NET desktop
+runtime on every user's machine) and rewriting the wrapper, with no OMOD archive at hand to test the
+result. Decided against on 2026-12-03: 2.2.2 is the newest version that runs on .NET Framework, and
+it stays. `RtfPipe` in the same reference list is a different case: its 2.0 kept the one call the
+plugin makes and was taken.
+
 ---
 
 ## Verification
